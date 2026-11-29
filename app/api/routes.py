@@ -3,7 +3,8 @@ import uuid
 from pathlib import Path
 from typing import Optional, List
 from fastapi import APIRouter, HTTPException, UploadFile, File, Form
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
+from pydantic import BaseModel, Field
 from app.schemas.content import ContentCaptureRequest, ContentEnrichRequest, CookPilotRequest, ContentUpdateRequest
 from app.schemas.voice import VoiceCaptureRequest
 from app.db.database import engine
@@ -18,8 +19,21 @@ from app.domain.cook_pilot import cook_pilot_engine
 from app.config import settings
 from app.services.config_service import domain_config_manager
 from app.services.video_metadata import fetch_video_metadata
+from app.services.noa_speech import synthesize_noa
 
 router = APIRouter(prefix="/api/v1")
+
+class SpeechRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=900)
+
+
+@router.post("/speech")
+def speak_text(body: SpeechRequest):
+    audio = synthesize_noa(body.text)
+    if not audio:
+        raise HTTPException(status_code=503, detail="קול נועה אינו זמין כרגע")
+    return Response(content=audio, media_type="audio/wav")
+
 
 @router.get("/config/domains")
 def get_domains_config():
@@ -235,43 +249,64 @@ def plan_cook(req: CookPilotRequest):
     )
 
 @router.post("/records/{record_id}/cover-image")
-async def add_record_cover_image(record_id: str, file: UploadFile = File(...)):
+async def add_record_cover_image(
+    record_id: str,
+    files: List[UploadFile] = File(None),
+    file: Optional[UploadFile] = File(None),
+):
     uploads_dir = settings.DATA_DIR / "uploads"
     uploads_dir.mkdir(parents=True, exist_ok=True)
-    
-    unique_filename = f"{uuid.uuid4().hex[:10]}_{file.filename}"
-    file_path = uploads_dir / unique_filename
-    
-    content_bytes = await file.read()
-    with open(file_path, "wb") as f:
-        f.write(content_bytes)
-        
-    img_url = f"/data/uploads/{unique_filename}"
-    
+
+    upload_list = [f for f in (files or []) if f and f.filename]
+    if file and file.filename and file not in upload_list:
+        upload_list.append(file)
+    if not upload_list:
+        raise HTTPException(status_code=400, detail="לא נבחר קובץ אינפוגרפיקה להעלאה")
+
+    added_urls: list[str] = []
+    for item in upload_list:
+        unique_filename = f"{uuid.uuid4().hex[:10]}_{item.filename}"
+        file_path = uploads_dir / unique_filename
+        content_bytes = await item.read()
+        with open(file_path, "wb") as f:
+            f.write(content_bytes)
+        added_urls.append(f"/data/uploads/{unique_filename}")
+
     with Session(engine) as session:
         record = session.get(ContentRecord, record_id)
         if not record:
             raise HTTPException(status_code=404, detail="רשומה לא נמצאה")
-            
-        if not record.source_url:
-            record.source_url = img_url
-        else:
+
+        existing_urls: list[str] = []
+        if record.source_url:
             try:
-                urls = json.loads(record.source_url)
-                if isinstance(urls, list):
-                    urls.append(img_url)
-                    record.source_url = json.dumps(urls, ensure_ascii=False)
-                else:
-                    record.source_url = json.dumps([record.source_url, img_url], ensure_ascii=False)
+                parsed = json.loads(record.source_url)
+                if isinstance(parsed, list):
+                    existing_urls = [str(u) for u in parsed if u]
+                elif isinstance(parsed, str) and parsed.strip():
+                    existing_urls = [parsed.strip()]
             except Exception:
-                record.source_url = json.dumps([record.source_url, img_url], ensure_ascii=False)
-                
+                if record.source_url.strip():
+                    existing_urls = [record.source_url.strip()]
+
+        combined = existing_urls + added_urls
+        record.source_url = combined[0] if len(combined) == 1 else json.dumps(combined, ensure_ascii=False)
+        if not record.original_media_url and added_urls:
+            record.original_media_url = added_urls[0]
+
         session.add(record)
         session.commit()
         session.refresh(record)
-        
+
         obsidian_sync_engine.export_record_to_markdown(record)
-        return {"status": "COVER_IMAGE_ADDED", "record_id": record.id, "cover_url": img_url, "source_url": record.source_url}
+        return {
+            "status": "COVER_IMAGE_ADDED",
+            "record_id": record.id,
+            "added_count": len(added_urls),
+            "added_urls": added_urls,
+            "cover_url": added_urls[0],
+            "source_url": record.source_url,
+        }
 
 @router.get("/records/{record_id}/markdown")
 def get_record_markdown(record_id: str):

@@ -36,6 +36,15 @@ domains:
       sweets:
         label_he: "מתוקים"
         keywords: ["גלטין"]
+      meats:
+        label_he: "בשרים"
+        keywords: ["בשר", "בקר", "עוף", "סטייק", "צלי", "קציצות"]
+      fish:
+        label_he: "דגים"
+        keywords: ["דג", "דגים", "סלמון", "דניס", "לברק", "פילה"]
+      preparations:
+        label_he: "הכנות"
+        keywords: ["הכנה", "הכנות", "חיתוך", "מרינדה", "ציר", "השריה", "מיז אן פלאס"]
   health:
     label_he: "בריאות"
     label_en: "Health"
@@ -166,7 +175,34 @@ domains:
         label_he: "פנסיה ועצמאות כלכלית (FIRE)"
         keywords: ["פנסיה", "עצמאות כלכלית", "ריבית דריבית", "פרישה"]
 
-  
+  exercise:
+    label_he: "אימון"
+    label_en: "Exercise"
+    icon: "🏋️"
+    color: "#fb923c"
+    bg_color: "rgba(249, 115, 22, 0.2)"
+    border_color: "#f97316"
+    keywords: ["פעילות גופנית", "אימון גופני", "כושר", "exercise", "workout", "יוגה", "צ'יגונג", "קליסתניקס", "גמישות", "מתיחות"]
+    sub_topics:
+      yoga:
+        label_he: "יוגה"
+        keywords: ["יוגה", "yoga", "אסאנה", "asana"]
+      qigong:
+        label_he: "צ'יגונג"
+        keywords: ["צ'יגונג", "ציגונג", "qigong", "qijong", "qi gong", "צ'י קונג"]
+      strength:
+        label_he: "כוח"
+        keywords: ["אימון כוח", "strength", "משקולות", "הרמת משקולות"]
+      calisthenics:
+        label_he: "קליסתניקס"
+        keywords: ["קליסתניקס", "calisthenics", "משקל גוף", "עליות מתח", "מקבילים"]
+      stretching:
+        label_he: "גמישות"
+        keywords: ["גמישות", "flexibility", "מתיחות", "מתיחה", "stretching"]
+      sport:
+        label_he: "ספורט"
+        keywords: ["ספורט", "sport", "ספורטאי", "ענף ספורט"]
+
   AI:
     label_he: "בינה מלאכותית (AI)"
     label_en: "AI"

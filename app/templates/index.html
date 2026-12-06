@@ -166,13 +166,77 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            padding: 64px 16px 132px;
+            padding: 46px 6px 62px;
         }
         #mediaStageFrame img,
         #mediaStageFrame video {
-            max-width: 100%;
-            max-height: 100%;
+            width: 100%;
+            height: 100%;
+            max-width: 99vw;
+            max-height: calc(100vh - 108px);
             object-fit: contain;
+        }
+        .book-letter-page {
+            width: 100%;
+            min-width: 816px;
+            min-height: 1056px;
+            max-width: 1120px;
+            margin: 0 auto;
+            background: #020617;
+            border: 1px solid #334155;
+            border-radius: 14px;
+            padding: 20px 24px;
+            box-shadow: 0 18px 50px rgba(0, 0, 0, 0.7);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .book-letter-page-img {
+            width: 100%;
+            min-height: 860px;
+            max-height: 980px;
+            object-fit: contain;
+            border-radius: 8px;
+            display: block;
+            margin: 0 auto;
+        }
+        @media (max-width: 1150px) {
+            .book-letter-page {
+                min-width: 100%;
+                min-height: 820px;
+            }
+            .book-letter-page-img {
+                min-height: 640px;
+            }
+        }
+        /* Maximal Left-Side Attached Text File Popup */
+        #textFileLeftPopup {
+            display: none;
+            position: fixed;
+            top: 6px;
+            left: 6px;
+            bottom: 6px;
+            width: min(56vw, 1040px);
+            height: calc(100vh - 12px);
+            z-index: 4600;
+            background: #020617;
+            border: 2px solid #f59e0b;
+            border-radius: 16px;
+            box-shadow: 0 24px 80px rgba(0, 0, 0, 0.94);
+            flex-direction: column;
+            overflow: hidden;
+        }
+        #textFileLeftPopup.open {
+            display: flex;
+        }
+        #textFileLeftPopup.maximized {
+            width: calc(100vw - 12px);
+            right: 6px;
+        }
+        @media (max-width: 900px) {
+            #textFileLeftPopup {
+                width: calc(100vw - 12px);
+            }
         }
         #mediaStageFrame iframe {
             width: min(100%, 1280px);
@@ -606,10 +670,10 @@
                 </div>
                 <div class="form-group" style="background: rgba(2, 132, 199, 0.12); border: 2px dashed #38bdf8; padding: 15px; border-radius: 12px; text-align: center; margin-bottom: 1.25rem;">
                     <label style="font-size: 1.05rem; color: #38bdf8; font-weight: 700; display: block; margin-bottom: 8px;">
-                        📂 העלאת אינפוגרפיקה / תמונה (ניתן לשלב יחד עם סרטון באותו תא!)
+                        📂 העלאת אינפוגרפיקה / תמונה + 📄 קובץ טקסט (ניתן לשלב יחד באותו פריט!)
                     </label>
-                    <input type="file" id="capFile" class="form-control" accept="image/jpeg,image/jpg,image/png,image/webp,image/gif" multiple onchange="autoSelectInfographic()" style="background: #0f172a; border: 1px solid #0284c7; color: #fff; padding: 10px; font-size: 0.95rem; cursor: pointer;">
-                    <span style="color: #cbd5e1; font-size: 0.82rem; display: block; margin-top: 6px;">💡 ניתן לבחור אינפוגרפיקה וקישור לסרטון יחד – שניהם יוצגו זה לצד זה באותו תא!</span>
+                    <input type="file" id="capFile" class="form-control" accept="image/jpeg,image/jpg,image/png,image/webp,image/gif,image/svg+xml,.txt,.md,.csv,.json,.rtf,.log,text/plain,text/markdown" multiple onchange="autoSelectInfographic()" style="background: #0f172a; border: 1px solid #0284c7; color: #fff; padding: 10px; font-size: 0.95rem; cursor: pointer;">
+                    <span style="color: #cbd5e1; font-size: 0.82rem; display: block; margin-top: 6px;">💡 ניתן לבחור אינפוגרפיקה, קובץ טקסט (.txt / .md) וקישור לסרטון יחד – תוכן קובץ הטקסט ייטען אוטומטית לשדה התמליל ויצורף לפריט!</span>
                     <span id="fileCountNotice" style="display:none; color:#10b981; font-weight:700; font-size:0.9rem; margin-top:8px;"></span>
                 </div>
                 <div class="form-group">
@@ -748,12 +812,85 @@
         </aside>
 
         <!-- CONTENT LISTING & RETRIEVAL PANEL -->
-        <main class="panel">
-            <h3 class="panel-title">
-                <span>📚 מאגר התכנים, השדות הדינמיים והקשרים</span>
-                <span style="font-size:0.8rem; color:#94a3b8;" id="totalRecordsBadge"></span>
-            </h3>
-            
+        <main class="panel" id="mainWorkspacePanel">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:1rem; padding-bottom:0.75rem; border-bottom:1px solid #1e293b;">
+                <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                    <span style="font-size:1.1rem; font-weight:800; color:#38bdf8;">📚 מאגר התכנים וספרים ויזואליים</span>
+                    <span style="font-size:0.8rem; color:#94a3b8;" id="totalRecordsBadge"></span>
+                </div>
+                <!-- Primary View Switcher (Section 10.1) -->
+                <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;" id="primaryViewSwitcher">
+                    <button type="button" id="viewBtnGallery" class="tab-btn active" onclick="switchPrimaryView('gallery')" style="margin:0;">🖼️ תצוגת גלריה</button>
+                    <button type="button" id="viewBtnBooks" class="tab-btn" onclick="switchPrimaryView('books')" style="margin:0;">📖 תצוגת ספר ויזואלי</button>
+                    <button type="button" id="viewBtnApprovals" class="tab-btn" onclick="switchPrimaryView('approvals')" style="margin:0;">✅ מרכז הצעות ואישורים <span id="pendingApprovalsBadge" style="display:none; background:#f59e0b; color:#000; border-radius:999px; padding:1px 7px; font-size:0.75rem; font-weight:800; margin-right:4px;">0</span></button>
+                    <button type="button" id="toggleStandaloneBtn" class="btn-detail" onclick="toggleBookViewMode()" style="margin:0; display:none;" title="מעבר בין מצב ספר פנוי (ללא סרגל קליטה) למצב מוטמע">🖥️ מצב ספר פנוי</button>
+                </div>
+            </div>
+
+            <!-- ==================== VIEW 2: VISUAL BOOK READER (Section 10.2 & 10.4) ==================== -->
+            <section id="visualBooksSection" style="display:none; margin-bottom:1.5rem;">
+                <!-- Book Top Bar -->
+                <div style="background:#020617; border:1px solid #1e293b; border-radius:12px; padding:14px 16px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                        <label style="font-size:0.88rem; color:#94a3b8; font-weight:700;">📘 בחר ספר:</label>
+                        <select id="visualBookSelect" class="form-control" style="width:auto; min-width:240px;" onchange="onVisualBookSelectChange()"></select>
+                        <span id="bookRevisionBadge" class="cook-pill" style="border-color:#38bdf8; color:#7dd3fc;">גרסה v1</span>
+                        <span id="bookStatusBadge" class="cook-pill">active</span>
+                    </div>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <button type="button" class="btn-detail" style="margin:0; background:rgba(16,185,129,0.15); border-color:#10b981; color:#34d399;" onclick="promptCreateBook()">➕ ספר חדש</button>
+                        <button type="button" class="btn-detail" style="margin:0; background:rgba(168,85,247,0.18); border-color:#a855f7; color:#d8b4fe;" onclick="triggerAutoBookProposal()">✨ בנה הצעת ספר אוטומטית (ChangeSet)</button>
+                        <button type="button" class="btn-detail" style="margin:0; background:rgba(56,189,248,0.15); border-color:#38bdf8; color:#7dd3fc;" onclick="promptAssignInfographicToChapter()">➕ שבץ אינפוגרפיקה לפרק</button>
+                        <button type="button" class="btn-detail" style="margin:0; background:rgba(245,158,11,0.15); border-color:#f59e0b; color:#fcd34d;" onclick="triggerBookGapAnalysis()">🔍 פערי ידע והמלצות (Popup)</button>
+                        <button type="button" class="btn-detail" style="margin:0;" onclick="promptRollbackBook()">⏪ שחזר גרסה</button>
+                    </div>
+                </div>
+
+                <!-- Unassigned Infographics Notice Banner (Section 2.5 & 12.9) -->
+                <div id="unassignedInfographicsBanner" style="display:none; background:rgba(245,158,11,0.12); border:1px solid #f59e0b; border-radius:10px; padding:10px 14px; margin-bottom:14px; color:#fde68a; font-size:0.88rem;"></div>
+
+                <!-- 2-Column Book Layout (Right: Tree, Center/Left: Full Letter-Size Page Stage; Gaps moved to Popup) -->
+                <div style="display:grid; grid-template-columns: 420px minmax(0, 1fr); gap:16px; align-items:start;" id="bookThreeColGrid">
+                    <!-- Column 1 (Right): Chapter Tree -->
+                    <div style="background:#020617; border:1px solid #1e293b; border-radius:12px; padding:14px; max-height:92vh; overflow-y:auto; position:sticky; top:84px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid #1e293b;">
+                            <strong style="color:#38bdf8; font-size:0.95rem;">🌳 עץ פרקים וכיסוי</strong>
+                            <button type="button" class="btn-detail" style="margin:0; padding:3px 8px; font-size:0.76rem;" onclick="promptAddChapter()">➕ פרק</button>
+                        </div>
+                        <div style="font-size:0.75rem; color:#94a3b8; margin-bottom:10px; display:flex; gap:8px; flex-wrap:wrap;">
+                            <span>🟢 מכוסה</span>
+                            <span>🟡 חלקי</span>
+                            <span>🔴 חסר/שלד</span>
+                            <span>⚪ לא הוערך</span>
+                        </div>
+                        <div id="bookChapterTreeContainer"></div>
+                    </div>
+
+                    <!-- Column 2 (Center + Left): Active Page in Letter Size (min 816x1056) -->
+                    <div class="book-letter-page" id="bookLetterPageStage">
+                        <div id="bookActivePageHeader" style="border-bottom:1px solid #1e293b; padding-bottom:12px; margin-bottom:14px;"></div>
+                        <div id="bookActivePageBody" style="flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center;"></div>
+                        <div id="bookActivePageFooter" style="border-top:1px solid #1e293b; padding-top:12px; margin-top:14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== VIEW 3: APPROVAL CENTER (Section 10.3) ==================== -->
+            <section id="approvalsCenterSection" style="display:none; margin-bottom:1.5rem;">
+                <div style="background:#020617; border:1px solid #1e293b; border-radius:12px; padding:16px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px; padding-bottom:10px; border-bottom:1px solid #1e293b;">
+                        <div>
+                            <h4 style="margin:0; color:#38bdf8; font-size:1.05rem;">✅ מרכז הצעות ואישורים (ChangeSets & Knowledge Gaps)</h4>
+                            <p style="margin:4px 0 0; color:#94a3b8; font-size:0.84rem;">המערכת מציעה ומנמקת — שינוי במבנה ספר מאושר מתבצע אך ורק לאחר אישור מפורש שלך ומול גרסת בסיס (base_revision) עדכנית.</p>
+                        </div>
+                        <button type="button" class="btn-detail" style="margin:0;" onclick="refreshBooksAndApprovals()">🔄 רענן תור אישורים</button>
+                    </div>
+                    <div id="changesetsQueueContainer"></div>
+                </div>
+            </section>
+
+            <!-- ==================== VIEW 1: GALLERY VIEW ==================== -->
+            <div id="galleryViewWrapper">
             <div class="domain-tabs">
                 <button class="tab-btn active" onclick="filterDomain('all', this)">🌐 הכל</button>
                 <button class="tab-btn" onclick="filterDomain('culinary', this)">🍳 קולינריה</button>
@@ -851,11 +988,13 @@
                 <div style="background:#020617; padding:1rem; border-radius:8px; font-family:monospace; font-size:0.9rem; color:#e2e8f0; white-space:pre-wrap;" id="outputContent"></div>
                 <div style="margin-top:10px; font-size:0.85rem; color:#38bdf8;" id="outputVoiceScript"></div>
             </div>
+            </div>
         </main>
     </div>
 
     <div id="siteVoice">
         <button type="button" id="siteVoiceToggle" onclick="toggleSiteVoice()">🎤 הפעל קול</button>
+        <button type="button" id="localVoicePilot" onclick="runLocalVoicePilot()">🎙️ פקודה מקומית (ניסוי)</button>
         <button type="button" id="siteCameraToggle" onclick="toggleSiteCamera()">📷 הפעל מצלמה</button>
         <video id="siteCameraPreview" autoplay playsinline muted></video>
         <span id="siteVoiceStatus">לחץ על "🎤 הפעל קול" לניווט קולי (הבא, הקודם, פתח, סגור)</span>
@@ -895,6 +1034,22 @@
                 <label style="color:#94a3b8; font-size:0.85rem; font-weight:bold; display:block; margin-bottom:4px;">כותרת הפריט:</label>
                 <input type="text" id="editTitle" class="form-control" style="width:100%;">
             </div>
+            <div class="form-group" style="margin-bottom:12px; background:rgba(245, 158, 11, 0.1); border:1px solid #f59e0b; padding:12px; border-radius:10px;">
+                <div style="color:#fcd34d; font-size:0.9rem; font-weight:bold; margin-bottom:8px;">📄 הוספת קובץ טקסט לאינפוגרפיקה או לפריט מדיה</div>
+                <div id="editExistingImagesInfo" style="font-size:0.8rem; color:#34d399; margin-bottom:8px;"></div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <label style="background:#f59e0b; color:#000; border:none; padding:8px 14px; border-radius:8px; cursor:pointer; font-weight:800; font-size:0.88rem; display:inline-flex; align-items:center; gap:6px;">
+                        📄 בחר קובץ טקסט
+                        <input type="file" id="editTextFiles" accept=".txt,.md,.csv,.json,.rtf,.log,.yaml,.yml,text/plain,text/markdown" multiple style="display:none;" onchange="previewEditTextFiles(this)">
+                    </label>
+                    <label style="background:#0284c7; color:#fff; border:none; padding:8px 14px; border-radius:8px; cursor:pointer; font-weight:800; font-size:0.88rem; display:inline-flex; align-items:center; gap:6px;">
+                        📊 הוסף אינפוגרפיקה
+                        <input type="file" id="editInfographicFiles" accept="image/jpeg,image/jpg,image/png,image/webp,image/gif,image/svg+xml" multiple style="display:none;" onchange="previewEditTextFiles(this)">
+                    </label>
+                </div>
+                <div id="editSelectedFilesInfo" style="font-size:0.8rem; color:#fde68a; margin-top:8px;"></div>
+                <span style="font-size:0.78rem; color:#cbd5e1; display:block; margin-top:6px;">אפשר לבחור .txt, .md, .csv או .json. התוכן ייטען לתמליל ויישמר יחד עם האינפוגרפיקה בלחיצה על שמירה.</span>
+            </div>
             <div class="form-group" style="margin-bottom:12px;">
                 <label style="color:#94a3b8; font-size:0.85rem; font-weight:bold; display:block; margin-bottom:4px;">נושא ראשי (Domain):</label>
                 <select id="editPrimaryDomain" class="form-control" onchange="renderEditSubTopics()" style="width:100%;"></select>
@@ -906,12 +1061,6 @@
             <div class="form-group" style="margin-bottom:12px;">
                 <label style="color:#94a3b8; font-size:0.85rem; font-weight:bold; display:block; margin-bottom:4px;">תתי-נושא (Sub-Topics):</label>
                 <div id="editSubTopicsList" style="display:flex; flex-wrap:wrap; gap:8px; background:#1e293b; padding:10px; border-radius:8px; border:1px solid #334155;"></div>
-            </div>
-            <div class="form-group" style="margin-bottom:12px; background:rgba(2, 132, 199, 0.12); border:1px dashed #38bdf8; padding:12px; border-radius:10px;">
-                <label style="color:#38bdf8; font-size:0.9rem; font-weight:bold; display:block; margin-bottom:6px;">➕ הוספת אינפוגרפיקה / תמונה נוספת לפריט קיים:</label>
-                <div id="editExistingImagesInfo" style="font-size:0.8rem; color:#34d399; margin-bottom:6px;"></div>
-                <input type="file" id="editInfographicFiles" class="form-control" accept="image/jpeg,image/jpg,image/png,image/webp,image/gif" multiple style="background:#0f172a; border:1px solid #0284c7; color:#fff; padding:8px; cursor:pointer;">
-                <span style="font-size:0.78rem; color:#cbd5e1; display:block; margin-top:4px;">ניתן לבחור קובץ אחד או מספר קבצי אינפוגרפיקה – הם יתווספו לאינפוגרפיקות הקיימות של הפריט.</span>
             </div>
             <div class="form-group" style="margin-bottom:12px;">
                 <label style="color:#94a3b8; font-size:0.85rem; font-weight:bold; display:block; margin-bottom:4px;">תקציר / תיאור קצר:</label>
@@ -926,6 +1075,88 @@
                 <button onclick="closeEditModal()" style="background:#334155; color:#cbd5e1; border:none; border-radius:8px; padding:10px 16px; cursor:pointer;">ביטול</button>
             </div>
         </div>
+    </div>
+
+    <!-- CREATE / AUTO-BUILD VISUAL BOOK MODAL -->
+    <div class="modal-overlay" id="createBookModal">
+        <div class="modal-card" style="max-width: 540px;">
+            <button class="modal-close" onclick="closeCreateBookModal()">✕</button>
+            <h3 style="color:#38bdf8; margin-top:0; font-size:1.25rem;" id="createBookModalHeader">📘 יצירת ספר ויזואלי חדש</h3>
+            <div class="form-group" style="margin-bottom:14px;">
+                <label style="color:#94a3b8; font-size:0.88rem; font-weight:bold; display:block; margin-bottom:6px;">נושא / תחום הספר (Domain):</label>
+                <select id="newBookDomainSelect" class="form-control" onchange="onNewBookDomainChange()" style="width:100%;"></select>
+            </div>
+            <div class="form-group" style="margin-bottom:14px;">
+                <label style="color:#94a3b8; font-size:0.88rem; font-weight:bold; display:block; margin-bottom:6px;">כותרת הספר:</label>
+                <input type="text" id="newBookTitleInput" class="form-control" placeholder="למשל: ספר הגינון הוויזואלי השלם" style="width:100%;">
+            </div>
+            <div class="form-group" style="margin-bottom:16px;">
+                <label style="color:#94a3b8; font-size:0.88rem; font-weight:bold; display:block; margin-bottom:6px;">אופן בניית הפרקים והשיבוץ הראשוני:</label>
+                <select id="newBookBuildMode" class="form-control" style="width:100%;">
+                    <option value="auto_apply">✨ בנה אוטומטית פרקים ושבץ את האינפוגרפיקות הקיימות בתחום (מוכן לקריאה מיד)</option>
+                    <option value="proposal_queue">📋 צור הצעת מבנה אוטומטית בתור האישורים (ChangeSet לבדיקה לפני החלה)</option>
+                    <option value="empty">📘 צור ספר ריק (הוספת פרקים ואינפוגרפיקות ידנית)</option>
+                </select>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+                <button type="button" onclick="submitCreateBookModal()" id="submitCreateBookBtn" class="btn" style="background:linear-gradient(135deg,#0284c7,#22c55e); flex:1; padding:10px; font-weight:bold;">🚀 צור ספר עכשיו</button>
+                <button type="button" onclick="closeCreateBookModal()" style="background:#334155; color:#cbd5e1; border:none; border-radius:8px; padding:10px 16px; cursor:pointer;">ביטול</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ASSIGN INFOGRAPHIC TO CHAPTER MODAL -->
+    <div class="modal-overlay" id="assignInfographicModal">
+        <div class="modal-card" style="max-width: 580px;">
+            <button class="modal-close" onclick="closeAssignInfographicModal()">✕</button>
+            <h3 style="color:#38bdf8; margin-top:0; font-size:1.2rem;">🖼️ שיבוץ אינפוגרפיקה בפרק</h3>
+            <div class="form-group" style="margin-bottom:14px;">
+                <label style="color:#94a3b8; font-size:0.88rem; font-weight:bold; display:block; margin-bottom:6px;">בחר אינפוגרפיקה מהמאגר:</label>
+                <select id="assignInfographicSelect" class="form-control" style="width:100%;"></select>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+                <button type="button" onclick="submitAssignInfographicModal()" class="btn" style="background:#0284c7; flex:1; padding:10px; font-weight:bold;">➕ שבץ בפרק המסומן</button>
+                <button type="button" onclick="closeAssignInfographicModal()" style="background:#334155; color:#cbd5e1; border:none; border-radius:8px; padding:10px 16px; cursor:pointer;">ביטול</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- KNOWLEDGE GAPS & WIKI CONTEXT POPUP MODAL (Shown over center screen on demand) -->
+    <div class="modal-overlay" id="bookGapsPopupModal" style="z-index: 3500;">
+        <div class="modal-card" style="max-width: 780px; width: 92vw; max-height: 88vh; overflow-y: auto; border: 1px solid #f59e0b; box-shadow: 0 20px 60px rgba(0,0,0,0.85);">
+            <button class="modal-close" onclick="closeBookGapsPopup()">✕</button>
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; border-bottom:1px solid #1e293b; padding-bottom:10px; margin-bottom:14px; padding-left:44px;">
+                <div>
+                    <h3 style="color:#fcd34d; margin:0; font-size:1.25rem;">🧩 פערי ידע, המלצות לאינפוגרפיקות והקשר LLM Wiki</h3>
+                    <div style="font-size:0.82rem; color:#94a3b8; margin-top:3px;">ניתוח כיסוי פרקי הספר מול טקסונומיית התחום והמלצות מפורטות לאינפוגרפיקות חסרות</div>
+                </div>
+                <div style="display:flex; gap:8px;">
+                    <button type="button" class="btn-detail" style="margin:0; padding:5px 10px;" onclick="promptAssignInfographicToChapter()">➕ שבץ אינפוגרפיקה</button>
+                    <button type="button" class="btn-detail" style="margin:0; padding:5px 10px; border-color:#f59e0b; color:#fcd34d;" onclick="runAndRefreshGapAnalysisInPopup()">🔄 הרץ ניתוח פערים מחדש</button>
+                </div>
+            </div>
+            <div id="bookContextAndGapsContainer"></div>
+        </div>
+    </div>
+
+    <!-- MAXIMAL LEFT-SIDE ATTACHED TEXT FILE POPUP -->
+    <div id="textFileLeftPopup" dir="rtl" role="dialog" aria-label="תצוגת קובץ טקסט מצורף">
+        <div style="background:#0f172a; border-bottom:1px solid #334155; padding:12px 16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+            <div style="min-width:0; flex:1;">
+                <div style="font-size:0.78rem; color:#f59e0b; font-weight:800;">📄 קובץ טקסט מצורף לאינפוגרפיקה (תצוגת חלון שמאלי מורחב)</div>
+                <h3 id="leftTextPopupTitle" style="margin:2px 0 0; color:#f8fafc; font-size:1.15rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></h3>
+            </div>
+            <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                <button type="button" class="btn-detail" style="margin:0; padding:5px 10px;" onclick="adjustLeftTextPopupFont(2)" title="הגדל גופן">A+</button>
+                <button type="button" class="btn-detail" style="margin:0; padding:5px 10px;" onclick="adjustLeftTextPopupFont(-2)" title="הקטן גופן">A-</button>
+                <button type="button" class="btn-detail" style="margin:0; padding:5px 10px; border-color:#10b981; color:#34d399;" onclick="speakLeftTextPopup()">🔊 הקרא</button>
+                <button type="button" class="btn-detail" style="margin:0; padding:5px 10px;" onclick="copyLeftTextPopup()">📋 העתק</button>
+                <button type="button" id="leftTextPopupMaxBtn" class="btn-detail" style="margin:0; padding:5px 10px; border-color:#38bdf8; color:#7dd3fc;" onclick="toggleMaximizeLeftTextPopup()">⛶ רוחב מסך מלא</button>
+                <button type="button" onclick="closeLeftTextPopup()" style="background:#ef4444; color:#fff; border:none; border-radius:8px; padding:6px 12px; font-weight:800; cursor:pointer;">✕ סגור</button>
+            </div>
+        </div>
+        <div id="leftTextPopupFilesBar" style="display:none; background:#090d16; border-bottom:1px solid #1e293b; padding:8px 16px; gap:8px; flex-wrap:wrap; align-items:center;"></div>
+        <div id="leftTextPopupBody" dir="auto" style="flex:1; overflow-y:auto; padding:22px 26px; font-size:1.12rem; line-height:1.85; color:#f1f5f9; white-space:pre-wrap; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; background:#020617;"></div>
     </div>
 
     <script>
@@ -1026,8 +1257,8 @@
                 }
             }
 
-            // 2. Otherwise check for uploaded image or static image file
-            const imgUrl = urls.find(u => typeof u === 'string' && (u.startsWith('/data/uploads/') || /\.(jpg|jpeg|png|webp|gif)$/i.test(u)));
+            // 2. Otherwise check for uploaded image or static image file (excluding text files)
+            const imgUrl = urls.find(u => isImageUrl(u));
             if (imgUrl) return imgUrl;
 
             // 3. Web page / Article URL -> return live screenshot of the web page!
@@ -1166,6 +1397,19 @@
             return html;
         }
 
+        async function attachTextToActiveBookPage(files) {
+            const page = (activeBookTree?.flat_pages || []).find(p => p.entry_id === activeBookEntryId);
+            const itemId = page && Array.isArray(page.item_ids) ? page.item_ids[0] : null;
+            if (!itemId) {
+                alert('לאינפוגרפיקה הזו אין פריט מדיה מקושר שאפשר לצרף אליו קובץ טקסט.');
+                return;
+            }
+            await uploadCoverImage(itemId, files, false);
+            if (activeBookTree?.id) {
+                await loadVisualBookTree(activeBookTree.id, page.chapter_id, page.entry_id);
+            }
+        }
+
         async function uploadCoverImage(recordId, filesOrFile, keepModalOpen = false) {
             if (!filesOrFile) return;
             const list = filesOrFile instanceof FileList || Array.isArray(filesOrFile)
@@ -1188,7 +1432,7 @@
                         closeModal();
                     }
                 } else {
-                    alert('❌ שגיאה בהעלאת אינפוגרפיקה: ' + (data.detail || 'שגיאה'));
+                    alert('❌ שגיאה בהעלאת הקובץ: ' + (data.detail || 'שגיאה'));
                 }
             } catch (err) {
                 console.error("Error uploading cover image:", err);
@@ -1319,6 +1563,9 @@
                 const res = await fetch(url);
                 const data = await res.json();
                 currentRecords = data.results || [];
+                if (currentDomain === 'garden') {
+                    currentRecords.sort((a, b) => hebrewPartRank(a.title) - hebrewPartRank(b.title) || String(a.title).localeCompare(String(b.title), 'he'));
+                }
                 
                 document.getElementById('totalRecordsBadge').innerText = `${currentRecords.length} רשומות`;
 
@@ -1355,8 +1602,9 @@
 
                     const allSourceUrls = getParsedSourceUrls(r.source_url);
                     const videoUrl = allSourceUrls.find(isEmbeddableVideoUrl) || '';
-                    const imageUrls = allSourceUrls.filter(u => typeof u === 'string' && (u.startsWith('/data/uploads/') || /\.(jpg|jpeg|png|webp|gif)$/i.test(u)));
-                    if (r.original_media_url && !imageUrls.includes(r.original_media_url) && !/(?:youtube\.com|youtu\.be)/i.test(r.original_media_url)) {
+                    const imageUrls = allSourceUrls.filter(u => isImageUrl(u));
+                    const textFileUrls = allSourceUrls.filter(u => isTextFileUrl(u));
+                    if (r.original_media_url && isImageUrl(r.original_media_url) && !imageUrls.includes(r.original_media_url) && !/(?:youtube\.com|youtu\.be)/i.test(r.original_media_url)) {
                         imageUrls.unshift(r.original_media_url);
                     }
 
@@ -1458,6 +1706,7 @@
                     }
 
                     const dualMediaBadge = isDualMedia ? `<span style="background:linear-gradient(135deg, rgba(2,132,199,0.35), rgba(16,185,129,0.35)); border:1px solid #0284c7; color:#38bdf8; font-size:0.75rem; font-weight:bold; padding:2px 8px; border-radius:12px; margin-left:4px;">🎥 סרטון + 📊 אינפוגרפיקה</span>` : '';
+                    const textFilesBadge = textFileUrls.length > 0 ? `<button type="button" onclick="event.stopPropagation(); openLeftTextPopupForRecord('${r.id}')" style="background:rgba(245,158,11,0.22); border:1px solid #f59e0b; color:#fcd34d; font-size:0.75rem; font-weight:bold; padding:3px 9px; border-radius:12px; margin-left:4px; cursor:pointer;" title="לחץ להצגת קובץ הטקסט בחלון שמאלי גדול">📄 הצג קובץ טקסט (${textFileUrls.length})</button>` : '';
 
                     return `
                         <div class="record-card" id="record-${r.id}" onclick="openDetailModal('${r.id}')">
@@ -1471,7 +1720,7 @@
                                     <h4 class="card-title">${r.title}</h4>
                                 </div>
                                 <div style="display:flex; align-items:center; gap:6px;">
-                                    <div>${dualMediaBadge}${badgesHTML}</div>
+                                    <div>${dualMediaBadge}${textFilesBadge}${badgesHTML}</div>
                                 </div>
                             </div>
 
@@ -1578,6 +1827,10 @@
             }
         }
 
+        function isTextFileName(name) {
+            return typeof name === 'string' && /\.(txt|md|csv|json|rtf|log|yaml|yml|html|htm)(\?|$)/i.test(name);
+        }
+
         function autoSelectInfographic() {
             const fileInput = document.getElementById('capFile');
             const noticeEl = document.getElementById('fileCountNotice');
@@ -1585,16 +1838,40 @@
             const hasVideo = /(?:youtube\.com|youtu\.be|vimeo\.com|\.mp4)/i.test(urlVal);
 
             if (fileInput && fileInput.files && fileInput.files.length > 0) {
+                let imgCount = 0;
+                let txtCount = 0;
+                const capTextEl = document.getElementById('capText');
+
+                Array.from(fileInput.files).forEach(file => {
+                    if (isTextFileName(file.name) || (file.type && file.type.startsWith('text/'))) {
+                        txtCount++;
+                        const reader = new FileReader();
+                        reader.onload = (ev) => {
+                            const txt = String(ev.target?.result || '').trim();
+                            if (txt && capTextEl) {
+                                const existing = capTextEl.value.trim();
+                                if (!existing.includes(txt)) {
+                                    capTextEl.value = existing ? `${existing}\n\n${txt}` : txt;
+                                    autoDetectSourceType();
+                                }
+                            }
+                        };
+                        reader.readAsText(file, 'UTF-8');
+                    } else {
+                        imgCount++;
+                    }
+                });
+
                 const sourceTypeSelect = document.getElementById('capSourceType');
                 if (sourceTypeSelect) {
-                    sourceTypeSelect.value = hasVideo ? 'video' : 'infographic';
+                    if (hasVideo) sourceTypeSelect.value = 'video';
+                    else if (imgCount > 0) sourceTypeSelect.value = 'infographic';
                 }
                 if (noticeEl) {
-                    if (hasVideo) {
-                        noticeEl.innerText = `✅ נבחרו ${fileInput.files.length} קבצי אינפוגרפיקה שיחוברו יחד עם הסרטון באותו תא!`;
-                    } else {
-                        noticeEl.innerText = `✅ נבחרו ${fileInput.files.length} קבצי אינפוגרפיקה להעלאה לפריט זה`;
-                    }
+                    const parts = [];
+                    if (imgCount > 0) parts.push(`${imgCount} קבצי אינפוגרפיקה`);
+                    if (txtCount > 0) parts.push(`${txtCount} קבצי טקסט (תוכנם נטען לשדה התמליל)`);
+                    noticeEl.innerText = `✅ נבחרו: ${parts.join(' + ')}${hasVideo ? ' יחד עם הסרטון באותו תא!' : ''}`;
                     noticeEl.style.display = 'block';
                 }
             } else if (noticeEl) {
@@ -1712,18 +1989,44 @@
                 .toLowerCase();
         }
 
+        function isTextFileUrl(url) {
+            return typeof url === 'string' && /\.(txt|md|csv|json|rtf|log|yaml|yml|html|htm)(\?|$)/i.test(url);
+        }
+
         function isImageUrl(url) {
-            return typeof url === 'string' && (url.startsWith('/data/uploads/') || /\.(jpg|jpeg|png|webp|gif)(\?|$)/i.test(url));
+            if (typeof url !== 'string' || isTextFileUrl(url)) return false;
+            return url.startsWith('/data/uploads/') || /\.(jpg|jpeg|png|webp|gif|svg|bmp)(\?|$)/i.test(url);
+        }
+
+        function recordTextFileUrls(record) {
+            if (!record) return [];
+            return getParsedSourceUrls(record.source_url).filter(isTextFileUrl);
         }
 
         function isEmbeddableVideoUrl(url) {
             return typeof url === 'string' && /(?:youtube\.com|youtu\.be|vimeo\.com|\.mp4|\.webm)(?:\?|$|\/)/i.test(url);
         }
 
+        function gardenImageNumber(url) {
+            const name = decodeURIComponent(String(url || '').split('/').pop() || '');
+            const match = name.match(/-(\d+)\.[a-z0-9]+$/i);
+            return match ? parseInt(match[1], 10) : 1000000;
+        }
+
+        function hebrewPartRank(title) {
+            const match = String(title || '').match(/חלק\s+([א-ת])/);
+            if (!match) return 99;
+            const rank = 'אבגדהוזחטיכלמנסעפצקרשת'.indexOf(match[1]);
+            return rank < 0 ? 99 : rank;
+        }
+
         function recordImageUrls(record) {
             const urls = getParsedSourceUrls(record.source_url).filter(isImageUrl);
             if (record.original_media_url && isImageUrl(record.original_media_url) && !urls.includes(record.original_media_url)) {
                 urls.unshift(record.original_media_url);
+            }
+            if ((record.primary_domain || '') === 'garden') {
+                urls.sort((a, b) => gardenImageNumber(a) - gardenImageNumber(b));
             }
             return urls;
         }
@@ -1892,7 +2195,9 @@
             if (!window.speechSynthesis) return;
             const voices = speechSynthesis.getVoices();
             const hebrew = voices.filter(voice => /^(he|iw)/i.test(voice.lang) || /עברית|hebrew/i.test(voice.name));
-            humanVoice = hebrew.find(voice => /natural|neural|online/i.test(voice.name))
+            humanVoice = hebrew.find(voice => /hila/i.test(voice.name))
+                || hebrew.find(voice => /natural|neural|online/i.test(voice.name) && /female|woman|אישה/i.test(voice.name))
+                || hebrew.find(voice => /natural|neural|online/i.test(voice.name))
                 || hebrew.find(voice => /hila|asaf|avri/i.test(voice.name))
                 || hebrew.find(voice => /google/i.test(voice.name))
                 || hebrew[0]
@@ -1970,6 +2275,11 @@
             stopSpokenAudio();
             pauseVoiceForSpeech();
             const turn = speechTurn;
+            refreshHumanVoice();
+            if (humanVoice && /hila/i.test(humanVoice.name)) {
+                speakWithBrowserVoice(spoken, turn);
+                return;
+            }
             try {
                 const response = await fetch('/api/v1/speech', {
                     method: 'POST',
@@ -2211,11 +2521,9 @@
                 recognition.onresult = (event) => {
                     if (voicePausedForSpeech || (siteVoiceAudio && !siteVoiceAudio.paused)) return;
                     const result = event.results[event.results.length - 1];
-                    const options = [];
-                    for (let i = 0; i < result.length; i += 1) options.push(result[i].transcript || '');
-                    const commandHit = options.find(text => matchVoiceCommand(normalizeVoice(text)));
                     scheduleVoiceForget();
-                    handleMediaVoice(commandHit || options[0] || '');
+                    // Do not prefer an alternative simply because it looks actionable.
+                    handleMediaVoice(result[0]?.transcript || '');
                 };
                 recognition.onerror = (event) => {
                     if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
@@ -2267,6 +2575,8 @@
         }
 
         const VOICE_COMMANDS = [
+            ['fullscreen_close', ['סגור מסך מלא', 'צא ממסך מלא', 'סגרי מסך מלא', 'ביטול מסך מלא', 'exit fullscreen', 'close fullscreen']],
+            ['fullscreen_open', ['מסך מלא', 'פתח מסך מלא', 'פתח במסך מלא', 'הצג במסך מלא', 'תצוגת מסך מלא', 'גודל מקסימלי', 'fullscreen', 'full screen']],
             ['help', ['עזרה', 'פקודות', 'help']],
             ['up', ['אחורה', 'back', 'up']],
             ['close', ['סגור', 'סגרי', 'סגירה', 'close']],
@@ -2298,13 +2608,21 @@
         }
 
         function matchVoiceCommand(phrase) {
-            const tokens = String(phrase || '').split(' ').filter(Boolean);
+            const norm = String(phrase || '').trim();
+            if (/(?:סגור|סגרי|צא מ|ביטול)\s+מסך\s+מלא|close fullscreen|exit fullscreen/i.test(norm)) {
+                return 'fullscreen_close';
+            }
+            if (/מסך\s+מלא|גודל\s+מקסימלי|full\s*screen/i.test(norm)) {
+                return 'fullscreen_open';
+            }
+            const tokens = norm.split(' ').filter(Boolean);
             for (let i = tokens.length - 1; i >= 0; i -= 1) {
                 const pair = i > 0 ? `${tokens[i - 1]} ${tokens[i]}` : '';
+                const triple = i > 1 ? `${tokens[i - 2]} ${tokens[i - 1]} ${tokens[i]}` : '';
                 if (tokenIsNext(tokens[i]) || pair === 'ה בא' || pair === 'א בא' || pair === 'ה בע') return 'next';
                 for (const [id, words] of VOICE_COMMANDS) {
                     if (id === 'next') continue;
-                    if (words.includes(tokens[i]) || (pair && words.includes(pair))) return id;
+                    if (words.includes(tokens[i]) || (pair && words.includes(pair)) || (triple && words.includes(triple))) return id;
                 }
             }
             return '';
@@ -2336,7 +2654,66 @@
             renderVoiceChoices();
         }
 
-        function openMediaStage(index) {
+        function openDirectImageInMediaStage(url, title, countLabel = '') {
+            if (!url) return;
+            mediaStageOpen = true;
+            const stage = document.getElementById('mediaStage');
+            const frame = document.getElementById('mediaStageFrame');
+            const titleEl = document.getElementById('mediaStageTitle');
+            const countEl = document.getElementById('mediaStageCount');
+            if (stage) stage.classList.add('open');
+            if (frame) {
+                frame.innerHTML = `<img src="${url}" alt="${(title || '').replace(/"/g, '&quot;')}" style="width:100%; height:100%; max-width:99vw; max-height:calc(100vh - 108px); object-fit:contain;">`;
+            }
+            if (titleEl) titleEl.textContent = title || 'תצוגת מסך מלא';
+            if (countEl) countEl.textContent = countLabel || '';
+            if (stage && stage.requestFullscreen && !document.fullscreenElement) {
+                stage.requestFullscreen().catch(() => {});
+            }
+        }
+
+        function openFullScreenItem() {
+            const stage = document.getElementById('mediaStage');
+            if (activePrimaryView === 'books' && activeBookTree) {
+                const page = (activeBookTree.flat_pages || []).find(p => p.entry_id === activeBookEntryId);
+                if (page && page.asset_ref) {
+                    openDirectImageInMediaStage(
+                        page.asset_ref,
+                        page.title,
+                        `עמוד ${page.page_number} מתוך ${page.total_pages}`
+                    );
+                    setMediaVoiceStatus(`מסך מלא: ${page.title}`);
+                    speakMedia(`מסך מלא: ${page.title}`);
+                    return;
+                }
+            }
+            if (!mediaStageOpen) {
+                openFocusedRecord();
+            }
+            if (stage && stage.requestFullscreen && !document.fullscreenElement) {
+                stage.requestFullscreen().catch(() => {});
+            }
+            const currentTitle = document.getElementById('mediaStageTitle')?.textContent || 'הפריט';
+            setMediaVoiceStatus(`מסך מלא: ${currentTitle}`);
+            speakMedia('מסך מלא');
+        }
+
+        function closeFullScreenItem() {
+            if (document.fullscreenElement && document.exitFullscreen) {
+                document.exitFullscreen().catch(() => {});
+            }
+            if (mediaStageOpen || document.getElementById('mediaStage')?.classList.contains('open')) {
+                closeMediaStage(true);
+            }
+            setMediaVoiceStatus('נסגר מסך מלא');
+            speakMedia('נסגר מסך מלא');
+        }
+
+        function openMediaStage(index, optTitle, optGallery, optIdx) {
+            if (typeof index === 'string' && index.trim()) {
+                openDirectImageInMediaStage(index, optTitle || '', optGallery ? `${(optIdx || 0) + 1} / ${optGallery.length}` : '');
+                return;
+            }
             mediaStageOpen = true;
             mediaStageReset = false;
             mediaStageIndex = Number.isInteger(index) ? index : 0;
@@ -2346,7 +2723,6 @@
             const shown = buildMediaPlaylist()[mediaStageIndex];
             if ( shown) markVoiceBrowsing(shown.recordId);
             else voiceBrowsingItems = true;
-            if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
         }
 
         function openMediaStageFor(recordId, kind, encodedUrl) {
@@ -2375,6 +2751,221 @@
             if (!items.length) return;
             mediaStageIndex = (mediaStageIndex + delta + items.length) % items.length;
             renderMediaStage();
+        }
+
+        let localVoiceToken = '';
+        let localVoiceBusy = false;
+        function resolveLocalTopic(id, query) {
+            const wanted = normalizeVoice(query);
+            if (!wanted) return null;
+            let entries;
+            if (id === 'topic.open') {
+                entries = Object.entries(domainConfig || {}).map(([key, info]) => ({key, label:info.label_he || key,
+                    names:[info.label_he, info.label_en, key, ...(DOMAIN_SPOKEN[key] || [])]}));
+            } else if (id === 'subtopic.open' && currentDomain !== 'all') {
+                entries = Object.entries((domainConfig[currentDomain] || {}).sub_topics || {}).map(([key, info]) =>
+                    ({key, label:info.label_he || key, names:[info.label_he, key, ...(info.keywords || [])]}));
+            } else return null;
+            const matches = entries.filter(entry => entry.names.some(name => typeof name === 'string' && normalizeVoice(name) === wanted));
+            return matches.length === 1 ? matches[0] : null;
+        }
+        function suggestLocalVocabulary(query, vocabulary) {
+            const wanted = normalizeVoice(query);
+            if (wanted.length < 3) return [];
+            return vocabulary.map(word => ({word, normalized:normalizeVoice(word)}))
+                .filter(item => item.normalized.length >= 3)
+                .map(item => ({...item, distance:editDistance(wanted, item.normalized)}))
+                .filter(item => item.distance <= Math.min(3, Math.floor(item.normalized.length / 2)))
+                .sort((a, b) => a.distance - b.distance || a.normalized.localeCompare(b.normalized))
+                .slice(0, 3).map(item => item.word);
+        }
+        function localVoiceContext() {
+            const record = currentRecords[voiceRecordIndex];
+            const parts = record ? mediaPartsOf(record.id) : [];
+            const actions = [];
+            if (record) actions.push('item.open');
+            if (voiceRecordIndex + 1 < currentRecords.length) actions.push('item.next');
+            if (voiceRecordIndex > 0) actions.push('item.prev');
+            const part = mediaStageOpen ? parts.findIndex(p => p.index === mediaStageIndex) : -1;
+            if (part >= 0 && part + 1 < parts.length) actions.push('file.next');
+            if (part > 0) actions.push('file.prev');
+            if (mediaStageOpen && !document.fullscreenElement) actions.push('view.fullscreen');
+            if (mediaStageOpen && document.fullscreenElement === document.getElementById('mediaStage')) actions.push('view.exit_fullscreen');
+            if (Object.keys(domainConfig || {}).length) actions.push('topic.open');
+            if (currentDomain !== 'all' && Object.keys((domainConfig[currentDomain] || {}).sub_topics || {}).length) actions.push('subtopic.open');
+            const version = JSON.stringify({ids: currentRecords.map(r => String(r.id)), index: voiceRecordIndex,
+                stage: mediaStageOpen, mediaIndex: mediaStageIndex, parts: parts.map(p => [p.index, p.url]),
+                domain: currentDomain, subtopic: currentSubTopic, fullscreen: !!document.fullscreenElement,
+                config: domainConfig});
+            const labels = Object.entries(domainConfig || {}).flatMap(([key, info]) =>
+                [info.label_he, ...(DOMAIN_SPOKEN[key] || [])]);
+            const subs = Object.values((domainConfig[currentDomain] || {}).sub_topics || {}).flatMap(info =>
+                [info.label_he, ...(info.keywords || [])]);
+            const vocabulary = [...new Set([...labels, ...subs].filter(s => typeof s === 'string' && s.trim() && s.length <= 80))].slice(0, 50);
+            return {version, actions, vocabulary};
+        }
+
+        async function runLocalVoicePilot() {
+            if (localVoiceBusy) return;
+            if (location.origin !== 'http://127.0.0.1:8070') {
+                setMediaVoiceStatus('הניסוי המקומי זמין רק בכתובת המקומית של המחשב.');
+                return;
+            }
+            if (!localVoiceToken) localVoiceToken = prompt('הדבק את מפתח הפעלת הקול המקומי:') || '';
+            if (!localVoiceToken) return;
+            const initial = localVoiceContext();
+            if (!initial.actions.length) { setMediaVoiceStatus('אין פעולה זמינה במסך הנוכחי.'); return; }
+            localVoiceBusy = true;
+            let stream;
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({audio:true});
+                const recorder = new MediaRecorder(stream);
+                const chunks = [];
+                recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
+                const recording = new Promise((resolve, reject) => {
+                    recorder.onstop = () => resolve(new Blob(chunks, {type: recorder.mimeType}));
+                    recorder.onerror = () => reject(new Error('recording failed'));
+                });
+                recorder.start();
+                setMediaVoiceStatus('מקליט חמש שניות — נא לומר פקודה אחת.');
+                await new Promise(resolve => setTimeout(resolve, 5000));
+                recorder.stop();
+                const blob = await recording;
+                if (!blob.size || blob.size > 10000000) throw Error('invalid recording size');
+                const bytes = new Uint8Array(await blob.arrayBuffer());
+                let binary = '';
+                for (let i = 0; i < bytes.length; i += 32768) binary += String.fromCharCode(...bytes.subarray(i, i + 32768));
+                const headers = {'Content-Type':'application/json', 'X-Voice-Token':localVoiceToken};
+                let serviceActions = initial.actions;
+                let response = await fetch('http://127.0.0.1:8769/proposal', {method:'POST', headers,
+                    body:JSON.stringify({audio:btoa(binary), state_version:initial.version, allowed_actions:initial.actions,
+                        vocabulary:initial.vocabulary})});
+                // A service already running before the topic upgrade supports the original contract only.
+                if (response.status === 400) {
+                    serviceActions = initial.actions.filter(id => id !== 'topic.open' && id !== 'subtopic.open');
+                    response = await fetch('http://127.0.0.1:8769/proposal', {method:'POST', headers,
+                        body:JSON.stringify({audio:btoa(binary), state_version:initial.version, allowed_actions:serviceActions})});
+                }
+                if (!response.ok) throw Error('proposal unavailable');
+                let proposal = await response.json();
+                const firstTranscript = proposal.transcript;
+                const names = {'item.open':'פתח את הפריט', 'item.next':'הפריט הבא', 'item.prev':'הפריט הקודם',
+                    'file.next':'הצג את הבא', 'file.prev':'הצג את הקודם',
+                    'view.fullscreen':'הצג במסך מלא', 'view.exit_fullscreen':'צא ממסך מלא',
+                    'topic.open':'עבור לנושא', 'subtopic.open':'עבור לתת נושא'};
+                let id = proposal.response?.action?.id;
+                if (proposal.response?.status !== 'action' || !names[id] || !serviceActions.includes(id)) {
+                    setMediaVoiceStatus('לא זוהתה פקודה זמינה.'); return;
+                }
+                let topic = id === 'topic.open' || id === 'subtopic.open'
+                    ? resolveLocalTopic(id, proposal.response.action.parameters?.query) : null;
+                if ((id === 'topic.open' || id === 'subtopic.open') && !topic && initial.vocabulary.length) {
+                    const topicActions = serviceActions.filter(action => action === 'topic.open' || action === 'subtopic.open');
+                    const suggestions = suggestLocalVocabulary(proposal.response.action.parameters?.query, initial.vocabulary);
+                    if (localVoiceContext().version !== initial.version) { setMediaVoiceStatus('המסך השתנה; נא לנסות שוב.'); return; }
+                    if (suggestions.length) {
+                        setMediaVoiceStatus('בודק שוב את שם הנושא באופן מקומי.');
+                        const retry = await fetch('http://127.0.0.1:8769/proposal', {method:'POST', headers,
+                            body:JSON.stringify({audio:btoa(binary), state_version:initial.version, allowed_actions:topicActions,
+                                vocabulary:suggestions, context_mode:'topics'})});
+                        if (retry.ok) {
+                            const candidate = await retry.json();
+                            const nextId = candidate.response?.action?.id;
+                            if (candidate.response?.status === 'action' && nextId === id) {
+                                proposal = candidate;
+                                id = nextId;
+                                topic = resolveLocalTopic(id, proposal.response.action.parameters?.query);
+                            }
+                        }
+                    }
+                }
+                if ((id === 'topic.open' || id === 'subtopic.open') && !topic) {
+                    if (localVoiceContext().version !== initial.version || !document.hasFocus()) {
+                        setMediaVoiceStatus('המסך השתנה או אינו פעיל; הפעולה בוטלה.'); return;
+                    }
+                    const entries = id === 'topic.open' ? Object.entries(domainConfig || {})
+                        : Object.entries((domainConfig[currentDomain] || {}).sub_topics || {});
+                    const choices = entries.map(([key, info]) => ({key, label:info.label_he || key}));
+                    if (!choices.length) { setMediaVoiceStatus('אין נושאים זמינים.'); return; }
+                    const answer = prompt(`שם הנושא לא זוהה. בחר מספר מהרשימה, או בטל:\n${choices.map((entry, i) => `${i + 1}. ${entry.label}`).join('\n')}`);
+                    if (answer === null) { setMediaVoiceStatus('הפעולה בוטלה.'); return; }
+                    const selection = answer.trim();
+                    if (!/^[1-9]\d*$/.test(selection) || Number(selection) > choices.length) {
+                        setMediaVoiceStatus('בחירה לא תקינה; הפעולה בוטלה.'); return;
+                    }
+                    topic = choices[Number(selection) - 1];
+                }
+                if (localVoiceContext().version !== initial.version) { setMediaVoiceStatus('המסך השתנה; נא לנסות שוב.'); return; }
+                const heard = firstTranscript !== proposal.transcript
+                    ? `תמלול ראשון: ${firstTranscript}\nתמלול חוזר: ${proposal.transcript}` : `שמעתי: ${proposal.transcript}`;
+                if (!confirm(`${heard}\nלבצע: ${names[id]}${topic ? ' ' + topic.label : ''}?`)) { setMediaVoiceStatus('הפעולה בוטלה.'); return; }
+                const current = localVoiceContext();
+                if (current.version !== initial.version || !current.actions.includes(id)) { setMediaVoiceStatus('המסך השתנה; נא לנסות שוב.'); return; }
+                const approved = await fetch('http://127.0.0.1:8769/confirm', {method:'POST', headers,
+                    body:JSON.stringify({request_id:proposal.response.request_id, state_version:current.version,
+                        allowed_actions:current.actions.filter(action => serviceActions.includes(action))})});
+                if (!approved.ok) throw Error('confirmation expired');
+                const result = await approved.json();
+                if (result.action?.id !== id || JSON.stringify(result.action?.parameters) !== JSON.stringify(proposal.response.action.parameters)
+                    || localVoiceContext().version !== initial.version || !document.hasFocus()) {
+                    setMediaVoiceStatus('המסך השתנה או אינו פעיל; הפעולה בוטלה.'); return;
+                }
+                if (id === 'view.fullscreen') {
+                    const stage = document.getElementById('mediaStage');
+                    if (!stage?.requestFullscreen) throw Error('fullscreen unavailable');
+                    try { await stage.requestFullscreen(); }
+                    catch { setMediaVoiceStatus('הדפדפן לא אישר מסך מלא. השתמש בכפתור מסך מלא.'); }
+                } else if (id === 'view.exit_fullscreen') {
+                    await document.exitFullscreen();
+                } else if (id === 'topic.open') await chooseMediaDomain(topic.key);
+                else if (id === 'subtopic.open') await chooseMediaSubTopic(topic.key);
+                else handleExactVoiceNavigation(names[id]);
+            } catch (error) {
+                setMediaVoiceStatus('הפעולה לא בוצעה. בדוק מיקרופון ושירות קול מקומי.');
+            } finally {
+                if (stream) stream.getTracks().forEach(track => track.stop());
+                localVoiceBusy = false;
+            }
+        }
+
+        function handleExactVoiceNavigation(phrase) {
+            if (phrase === 'פתח את הפריט') {
+                openFocusedRecord();
+                return true;
+            }
+            const itemDelta = phrase === 'הפריט הבא' ? 1 : phrase === 'הפריט הקודם' ? -1 : 0;
+            if (itemDelta) {
+                const next = voiceRecordIndex + itemDelta;
+                if (next < 0 || next >= currentRecords.length) {
+                    setMediaVoiceStatus('אין פריט נוסף בכיוון הזה');
+                    return true;
+                }
+                voiceRecordIndex = next;
+                voiceBrowsingItems = true;
+                highlightVoiceRecord(true);
+                if (mediaStageOpen) {
+                    const parts = mediaPartsOf(currentRecords[next].id);
+                    if (parts.length) openMediaStage(parts[0].index);
+                    else closeMediaStage(true);
+                }
+                setMediaVoiceStatus(currentRecords[next].title);
+                return true;
+            }
+            const fileDelta = phrase === 'הצג את הבא' ? 1 : phrase === 'הצג את הקודם' ? -1 : 0;
+            if (fileDelta) {
+                const record = currentRecords[voiceRecordIndex];
+                const parts = mediaStageOpen && record ? mediaPartsOf(record.id) : [];
+                const current = parts.findIndex(part => part.index === mediaStageIndex);
+                const next = current + fileDelta;
+                if (current < 0 || next < 0 || next >= parts.length) {
+                    setMediaVoiceStatus('אין תוכן נוסף בפריט בכיוון הזה');
+                    return true;
+                }
+                openMediaStage(parts[next].index);
+                setMediaVoiceStatus(`חלק ${next + 1} מתוך ${parts.length} באותו פריט`);
+                return true;
+            }
+            return false;
         }
 
         function syncDomainTabs(domain) {
@@ -2671,7 +3262,19 @@
             if (voicePausedForSpeech || (siteVoiceAudio && !siteVoiceAudio.paused)) return;
             const phrase = normalizeVoice(transcript);
             if (!phrase) return;
+            // Do not let a keyword in a negated sentence trigger navigation.
+            if (/(^|\s)(אל|לא|בלי|dont|never|not)(\s|$)/.test(phrase) || /(^|\s)don t(\s|$)/.test(phrase)) {
+                voicePendingChoice = null;
+                setMediaVoiceStatus('לא בוצעה פעולה. אפשר לומר את הפקודה הרצויה מחדש.');
+                return;
+            }
             const said = phrase.replace(/^(please|בבקשה|אנא)\s+/, '').replace(/\s+(please|בבקשה|אנא)$/, '');
+            if (handleExactVoiceNavigation(said)) {
+                voicePendingChoice = null;
+                stopSpokenAudio();
+                scheduleVoiceForget();
+                return;
+            }
             const command = matchVoiceCommand(said);
             if (voicePendingChoice && !command) {
                 const ordinal = matchOrdinal(said);
@@ -2697,8 +3300,16 @@
             stopSpokenAudio();
             setMediaVoiceStatus(`שמעתי: ${transcript}`);
             scheduleVoiceForget();
+            if (command === 'fullscreen_open') {
+                openFullScreenItem();
+                return;
+            }
+            if (command === 'fullscreen_close') {
+                closeFullScreenItem();
+                return;
+            }
             if (command === 'help') {
-                const help = 'אפשר לומר next או הבא, previous או קודם, back או אחורה, open או פתח, show או הצג, topic או נושא.';
+                const help = 'אפשר לומר מסך מלא, סגור מסך מלא, הבא, הקודם, אחורה, פתח, הצג או נושא.';
                 setMediaVoiceStatus(help);
                 speakMedia(help);
                 return;
@@ -2709,6 +3320,7 @@
             }
             if (command === 'close') {
                 if (mediaStageOpen) closeMediaStage();
+                else if (document.getElementById('bookGapsPopupModal')?.style.display === 'flex') closeBookGapsPopup();
                 else if (document.getElementById('detailModal')?.classList.contains('active')) closeModal();
                 else if (document.getElementById('editModal')?.classList.contains('active')) closeEditModal();
                 else await goUpVoiceLevel();
@@ -2718,10 +3330,31 @@
                 if (openRecordByNameStart(said.replace(/^(?:פתח|open|show)\s+/, ''))) return;
             }
             if (command === 'open') {
-                openFocusedRecord();
+                if (activePrimaryView === 'books') {
+                    openFullScreenItem();
+                } else {
+                    openFocusedRecord();
+                }
                 return;
             }
             if (command === 'next' || command === 'prev') {
+                if (activePrimaryView === 'books' && activeBookTree) {
+                    const page = (activeBookTree.flat_pages || []).find(p => p.entry_id === activeBookEntryId);
+                    if (page) {
+                        const targetId = command === 'next' ? page.next_entry_id : page.prev_entry_id;
+                        if (targetId) {
+                            navigateBookEntry(targetId);
+                            const newPage = (activeBookTree.flat_pages || []).find(p => p.entry_id === targetId);
+                            if (newPage && mediaStageOpen) {
+                                openDirectImageInMediaStage(newPage.asset_ref, newPage.title, `עמוד ${newPage.page_number} מתוך ${newPage.total_pages}`);
+                            }
+                            if (newPage) speakMedia(`עמוד ${newPage.page_number}: ${newPage.title}`);
+                        } else {
+                            speakMedia('אין עמוד נוסף בכיוון הזה');
+                        }
+                        return;
+                    }
+                }
                 if (!voiceBrowsingItems && choicesAreOpen()) {
                     speakOpenChoices();
                     return;
@@ -2803,12 +3436,31 @@
             const subTopicsLabels = subTopics.map(st => subTopicLabelsMap[st] || st).join(', ');
 
             const imageGalleryHTML = renderImageGallery(r, true);
+            const textFiles = recordTextFileUrls(r);
+            const textFilesHTML = textFiles.length ? `
+                <div style="margin-top:12px; background:rgba(245,158,11,0.1); border:1px solid #f59e0b; border-radius:8px; padding:10px 12px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
+                        <div style="color:#fcd34d; font-weight:bold; font-size:0.88rem;">📄 קבצי טקסט מצורפים לפריט (${textFiles.length}):</div>
+                        <button type="button" onclick="openLeftTextPopupForRecord('${r.id}')" style="background:#f59e0b; color:#000; border:none; padding:4px 12px; border-radius:6px; font-weight:800; font-size:0.82rem; cursor:pointer;">🗔 פתח קובץ טקסט בחלון שמאלי גדול</button>
+                    </div>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        ${textFiles.map(tu => {
+                            const cleanName = decodeURIComponent(tu.split('/').pop().replace(/^[0-9a-f]{10}_/i, ''));
+                            return `<button type="button" onclick="openLeftTextPopupFromUrl('${tu}', '${r.title.replace(/'/g, "\\'")}', '${r.id}')" style="background:#0f172a; border:1px solid #f59e0b; color:#fde68a; padding:4px 10px; border-radius:6px; font-size:0.82rem; font-weight:bold; cursor:pointer;">📄 ${cleanName}</button>`;
+                        }).join('')}
+                    </div>
+                </div>
+            ` : '';
+            if (textFiles.length > 0) {
+                openLeftTextPopupForRecord(r.id);
+            }
 
             document.getElementById('modalContent').innerHTML = `
                 <h2 style="color:#38bdf8; margin-top:0;">${r.title}</h2>
                 <p style="color:#94a3b8; font-size:0.85rem;">תחומים: <b>${domainsList.map(d => d.toUpperCase()).join(', ')}</b> | סוג מקור: <b>${r.source_type}</b> | אמינות: <b>${r.reliability_layer}</b></p>
                 ${renderModalSourceViewer(r)}
                 ${imageGalleryHTML}
+                ${textFilesHTML}
                 ${subTopicsLabels ? `<p style="color:#38bdf8; font-size:0.85rem;">📌 תתי-נושאים: <b>${subTopicsLabels}</b></p>` : ''}
                 ${customTags.length ? `<p style="color:#f472b6; font-size:0.85rem;">🔖 תגים אישיים: <b>${customTags.map(t=>`#${t}`).join(', ')}</b></p>` : ''}
 
@@ -2832,6 +3484,10 @@
                         <label style="background:#10b981; color:#fff; border:none; padding:6px 14px; border-radius:6px; cursor:pointer; font-weight:bold; font-size:0.85rem; display:inline-flex; align-items:center; gap:4px;">
                             ➕ הוסף אינפוגרפיקה
                             <input type="file" accept="image/*" multiple style="display:none;" onchange="uploadCoverImage('${r.id}', this.files, true)">
+                        </label>
+                        <label style="background:#f59e0b; color:#000; border:none; padding:6px 14px; border-radius:6px; cursor:pointer; font-weight:bold; font-size:0.85rem; display:inline-flex; align-items:center; gap:4px;">
+                            📄 הוסף קובץ טקסט
+                            <input type="file" accept=".txt,.md,.csv,.json,.rtf,.log,text/plain,text/markdown" multiple style="display:none;" onchange="uploadCoverImage('${r.id}', this.files, true)">
                         </label>
                         <button onclick="openEditModal('${r.id}', true)" style="background:#0284c7; color:#fff; border:none; padding:6px 14px; border-radius:6px; cursor:pointer; font-weight:bold; font-size:0.85rem;">✏️ ערוך פרטים / נושא</button>
                         <button onclick="deleteRecord('${r.id}', true)" style="background:rgba(239,68,68,0.2); border:1px solid #ef4444; color:#fca5a5; padding:6px 14px; border-radius:6px; cursor:pointer; font-weight:bold; font-size:0.85rem;" onmouseover="this.style.background='#dc2626'; this.style.color='#fff';" onmouseout="this.style.background='rgba(239,68,68,0.2)'; this.style.color='#fca5a5';">🗑️ מחק פריט</button>
@@ -2911,21 +3567,63 @@
             const recSubs = Array.isArray(recSubsRaw) ? recSubsRaw : [recSubsRaw];
             renderEditSubTopics(recSubs);
 
-            // Show current infographic count and reset file input
+            // Show current infographic & text file counts and reset file inputs
             const imgs = recordImageUrls(r);
+            const txtFiles = recordTextFileUrls(r);
             const infoEl = document.getElementById('editExistingImagesInfo');
             if (infoEl) {
-                infoEl.textContent = imgs.length
-                    ? `📊 לפריט זה משויכות כרגע ${imgs.length} אינפוגרפיקות/תמונות.`
-                    : 'אין עדיין אינפוגרפיקה משויכת לפריט זה.';
+                const parts = [];
+                if (imgs.length) parts.push(`📊 ${imgs.length} אינפוגרפיקות/תמונות`);
+                if (txtFiles.length) parts.push(`📄 ${txtFiles.length} קבצי טקסט`);
+                infoEl.textContent = parts.length
+                    ? `לפריט זה משויכים כרגע: ${parts.join(' + ')}.`
+                    : 'אין עדיין אינפוגרפיקה או קובץ טקסט משויכים לפריט זה.';
             }
             const fileEl = document.getElementById('editInfographicFiles');
             if (fileEl) fileEl.value = '';
+            const txtFileEl = document.getElementById('editTextFiles');
+            if (txtFileEl) txtFileEl.value = '';
+            const selectedInfo = document.getElementById('editSelectedFilesInfo');
+            if (selectedInfo) selectedInfo.textContent = '';
 
             if (fromDetail) {
                 closeModal();
             }
             document.getElementById('editModal').classList.add('active');
+        }
+
+        function previewEditTextFiles(inputEl) {
+            const selectedInfo = document.getElementById('editSelectedFilesInfo');
+            if (selectedInfo) {
+                const imageNames = Array.from(document.getElementById('editInfographicFiles')?.files || []).map(f => f.name);
+                const textNames = Array.from(document.getElementById('editTextFiles')?.files || []).map(f => f.name);
+                const parts = [];
+                if (textNames.length) parts.push('קובץ טקסט: ' + textNames.join(', '));
+                if (imageNames.length) parts.push('אינפוגרפיקה: ' + imageNames.join(', '));
+                selectedInfo.textContent = parts.join(' | ');
+            }
+            if (!inputEl || !inputEl.files || !inputEl.files.length) return;
+            const transcriptEl = document.getElementById('editTranscript');
+            const summaryEl = document.getElementById('editSummary');
+            Array.from(inputEl.files).forEach(file => {
+                if (isTextFileName(file.name) || (file.type && file.type.startsWith('text/'))) {
+                    const reader = new FileReader();
+                    reader.onload = (ev) => {
+                        const txt = String(ev.target?.result || '').trim();
+                        if (!txt) return;
+                        if (transcriptEl) {
+                            const existing = transcriptEl.value.trim();
+                            if (!existing.includes(txt)) {
+                                transcriptEl.value = existing ? `${existing}\n\n${txt}` : txt;
+                            }
+                        }
+                        if (summaryEl && !summaryEl.value.trim()) {
+                            summaryEl.value = txt.slice(0, 240) + (txt.length > 240 ? '...' : '');
+                        }
+                    };
+                    reader.readAsText(file, 'UTF-8');
+                }
+            });
         }
 
         function closeEditModal() {
@@ -2944,6 +3642,7 @@
             }
             const selectedSubTopics = Array.from(document.querySelectorAll('.edit-subtopic-cb:checked')).map(cb => cb.value);
             const extraFilesInput = document.getElementById('editInfographicFiles');
+            const extraTextFilesInput = document.getElementById('editTextFiles');
 
             if (!id || !title) {
                 alert('אנא הזן כותרת לפריט.');
@@ -2969,10 +3668,15 @@
                     return;
                 }
 
-                if (extraFilesInput && extraFilesInput.files && extraFilesInput.files.length > 0) {
+                const combinedUploadFiles = [
+                    ...(extraFilesInput?.files ? Array.from(extraFilesInput.files) : []),
+                    ...(extraTextFilesInput?.files ? Array.from(extraTextFilesInput.files) : [])
+                ];
+
+                if (combinedUploadFiles.length > 0) {
                     const formData = new FormData();
-                    for (let i = 0; i < extraFilesInput.files.length; i++) {
-                        formData.append('files', extraFilesInput.files[i]);
+                    for (let i = 0; i < combinedUploadFiles.length; i++) {
+                        formData.append('files', combinedUploadFiles[i]);
                     }
                     const imgRes = await fetch(`/api/v1/records/${id}/cover-image`, {
                         method: 'POST',
@@ -2980,7 +3684,7 @@
                     });
                     if (!imgRes.ok) {
                         const imgData = await imgRes.json().catch(() => ({}));
-                        alert('❌ הפריט עודכן אך העלאת האינפוגרפיקה הנוספת נכשלה: ' + (imgData.detail || 'שגיאה'));
+                        alert('❌ הפריט עודכן אך העלאת הקובץ הנוסף נכשלה: ' + (imgData.detail || 'שגיאה'));
                     }
                 }
 
@@ -3494,10 +4198,1068 @@
             document.getElementById('outputVoiceScript').innerText = `🗣️ הקראה קולית: ${data.voice_script}`;
         }
 
+        // =====================================================================
+        // VISUAL BOOKS, DUAL VIEW & APPROVAL CENTER CONTROLLER (Phases 2-5)
+        // =====================================================================
+        let activePrimaryView = 'gallery';
+        let visualBooksList = [];
+        let activeBookTree = null;
+        let activeBookChapterId = null;
+        let activeBookEntryId = null;
+        let bookViewMode = 'embedded'; // 'embedded' | 'standalone'
+        let allInfographicsCache = [];
+
+        function getCoverageBadge(status) {
+            const map = {
+                covered: { icon: '🟢', label: 'מכוסה היטב', color: '#22c55e' },
+                partial: { icon: '🟡', label: 'מכוסה חלקית', color: '#f59e0b' },
+                missing: { icon: '🔴', label: 'חסר / שלד', color: '#ef4444' },
+                unassessed: { icon: '⚪', label: 'טרם הוערך', color: '#94a3b8' }
+            };
+            return map[status] || map.unassessed;
+        }
+
+        async function switchPrimaryView(viewName) {
+            activePrimaryView = viewName;
+            const galleryEl = document.getElementById('galleryViewWrapper');
+            const booksEl = document.getElementById('visualBooksSection');
+            const approvalsEl = document.getElementById('approvalsCenterSection');
+            const standaloneBtn = document.getElementById('toggleStandaloneBtn');
+
+            document.getElementById('viewBtnGallery')?.classList.toggle('active', viewName === 'gallery');
+            document.getElementById('viewBtnBooks')?.classList.toggle('active', viewName === 'books');
+            document.getElementById('viewBtnApprovals')?.classList.toggle('active', viewName === 'approvals');
+
+            if (galleryEl) galleryEl.style.display = (viewName === 'gallery') ? 'block' : 'none';
+            if (booksEl) booksEl.style.display = (viewName === 'books') ? 'block' : 'none';
+            if (approvalsEl) approvalsEl.style.display = (viewName === 'approvals') ? 'block' : 'none';
+            if (standaloneBtn) standaloneBtn.style.display = (viewName === 'books') ? 'inline-block' : 'none';
+
+            if (viewName === 'gallery') {
+                applyBookViewModeLayout('embedded', false);
+                await loadRecords();
+            } else if (viewName === 'books') {
+                await refreshBooksAndApprovals();
+            } else if (viewName === 'approvals') {
+                applyBookViewModeLayout('embedded', false);
+                await refreshBooksAndApprovals();
+            }
+        }
+
+        function applyBookViewModeLayout(mode, persist = true) {
+            bookViewMode = mode;
+            const containerEl = document.querySelector('.container');
+            const asideEl = document.querySelector('aside.panel');
+            const btn = document.getElementById('toggleStandaloneBtn');
+            if (mode === 'standalone' && activePrimaryView === 'books') {
+                if (asideEl) asideEl.style.display = 'none';
+                if (containerEl) containerEl.style.gridTemplateColumns = '1fr';
+                if (btn) btn.textContent = '📐 חזור למצב מוטמע';
+            } else {
+                if (asideEl) asideEl.style.display = 'block';
+                if (containerEl) containerEl.style.gridTemplateColumns = '';
+                if (btn) btn.textContent = '🖥️ מצב ספר פנוי';
+            }
+            if (persist && activeBookTree) {
+                saveCurrentReadingState();
+            }
+        }
+
+        function toggleBookViewMode() {
+            const nextMode = (bookViewMode === 'standalone') ? 'embedded' : 'standalone';
+            applyBookViewModeLayout(nextMode, true);
+        }
+
+        async function saveCurrentReadingState() {
+            if (!activeBookTree) return;
+            try {
+                await fetch(`/api/v1/books/${activeBookTree.id}/reading-state`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        last_chapter_id: activeBookChapterId,
+                        last_entry_id: activeBookEntryId,
+                        view_mode: bookViewMode
+                    })
+                });
+            } catch (e) {
+                console.warn('Could not save reading state', e);
+            }
+        }
+
+        async function refreshBooksAndApprovals(preferredBookId = null) {
+            try {
+                const [booksRes, infRes] = await Promise.all([
+                    fetch('/api/v1/books'),
+                    fetch('/api/v1/infographics')
+                ]);
+                const booksData = await booksRes.json();
+                const infData = await infRes.json();
+                visualBooksList = booksData.books || [];
+                allInfographicsCache = infData.infographics || [];
+
+                let totalPending = 0;
+                visualBooksList.forEach(b => {
+                    totalPending += (b.pending_changesets_count || 0);
+                });
+                const badge = document.getElementById('pendingApprovalsBadge');
+                if (badge) {
+                    badge.textContent = String(totalPending);
+                    badge.style.display = totalPending > 0 ? 'inline-block' : 'none';
+                }
+
+                const sel = document.getElementById('visualBookSelect');
+                if (sel) {
+                    if (visualBooksList.length === 0) {
+                        sel.innerHTML = `<option value="">-- אין ספרים עדיין (לחץ "➕ ספר חדש" או "✨ בנה הצעת ספר") --</option>`;
+                        activeBookTree = null;
+                        renderEmptyBookView();
+                        renderApprovalsQueue();
+                        return;
+                    }
+                    const currentId = preferredBookId || (activeBookTree ? activeBookTree.id : visualBooksList[0].id);
+                    sel.innerHTML = visualBooksList.map(b =>
+                        `<option value="${b.id}" ${b.id === currentId ? 'selected' : ''}>${b.title} [${b.domain}] (v${b.revision})</option>`
+                    ).join('');
+                    await loadVisualBookTree(sel.value || visualBooksList[0].id);
+                }
+            } catch (e) {
+                console.error('Error loading visual books:', e);
+            }
+        }
+
+        async function onVisualBookSelectChange() {
+            const sel = document.getElementById('visualBookSelect');
+            if (sel && sel.value) {
+                activeBookChapterId = null;
+                activeBookEntryId = null;
+                await loadVisualBookTree(sel.value);
+            }
+        }
+
+        async function loadVisualBookTree(bookId, deepChapterId = null, deepEntryId = null) {
+            if (!bookId) return;
+            const res = await fetch(`/api/v1/books/${bookId}/tree`);
+            if (!res.ok) return;
+            activeBookTree = await res.json();
+
+            document.getElementById('bookRevisionBadge').textContent = `גרסה v${activeBookTree.revision}`;
+            document.getElementById('bookStatusBadge').textContent = activeBookTree.status;
+
+            // Restore reading state or deep link
+            const rs = activeBookTree.reading_state || {};
+            if (deepEntryId) {
+                activeBookEntryId = deepEntryId;
+            } else if (!activeBookEntryId && rs.last_entry_id) {
+                activeBookEntryId = rs.last_entry_id;
+            }
+
+            if (deepChapterId) {
+                activeBookChapterId = deepChapterId;
+            } else if (!activeBookChapterId && rs.last_chapter_id) {
+                activeBookChapterId = rs.last_chapter_id;
+            }
+
+            // Default to first page or first chapter if none selected
+            if (!activeBookEntryId && activeBookTree.flat_pages && activeBookTree.flat_pages.length > 0) {
+                activeBookEntryId = activeBookTree.flat_pages[0].entry_id;
+                activeBookChapterId = activeBookTree.flat_pages[0].chapter_id;
+            } else if (!activeBookChapterId && activeBookTree.chapters && activeBookTree.chapters.length > 0) {
+                activeBookChapterId = activeBookTree.chapters[0].id;
+            }
+
+            if (activePrimaryView === 'books' && rs.view_mode) {
+                applyBookViewModeLayout(rs.view_mode, false);
+            }
+
+            renderUnassignedBanner();
+            renderBookChapterTree();
+            renderBookActivePage();
+            renderBookContextAndGaps();
+            renderApprovalsQueue();
+        }
+
+        function renderEmptyBookView() {
+            document.getElementById('bookChapterTreeContainer').innerHTML = `<div class="cook-empty">טרם נוצר ספר ויזואלי. לחץ למעלה על "✨ בנה הצעת ספר אוטומטית" או "➕ ספר חדש".</div>`;
+            document.getElementById('bookActivePageHeader').innerHTML = '';
+            document.getElementById('bookActivePageBody').innerHTML = `<div class="cook-empty" style="max-width:460px;">בחר תחום ובנה ספר ויזואלי אוטומטי מהאינפוגרפיקות הקיימות במערכת, או צור ספר חדש ידנית.</div>`;
+            document.getElementById('bookActivePageFooter').innerHTML = '';
+            document.getElementById('bookContextAndGapsContainer').innerHTML = '';
+        }
+
+        function renderUnassignedBanner() {
+            const banner = document.getElementById('unassignedInfographicsBanner');
+            if (!banner || !activeBookTree) return;
+            const unassigned = activeBookTree.unassigned_infographics || [];
+            if (unassigned.length === 0) {
+                banner.style.display = 'none';
+                return;
+            }
+            banner.style.display = 'block';
+            const itemsHtml = unassigned.slice(0, 4).map(inf =>
+                `<span class="cook-pill" style="margin-left:6px;">🖼️ ${inf.title}
+                    <button type="button" class="btn-detail" style="margin:0 4px 0 0; padding:2px 6px; font-size:0.72rem;" onclick="proposeAssignNewInfographic('${inf.id}')">הצע שיבוץ (ChangeSet)</button>
+                </span>`
+            ).join('');
+            banner.innerHTML = `
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                    <div><strong>🔔 ${unassigned.length} אינפוגרפיקות בתחום '${activeBookTree.domain}' טרם שובצו בספר זה:</strong> (מבנה הספר המאושר נשמר ולא שונה אוטומטית)</div>
+                    <div>${itemsHtml}</div>
+                </div>
+            `;
+        }
+
+        function findChapterInTree(chapters, targetId) {
+            for (const ch of (chapters || [])) {
+                if (ch.id === targetId) return ch;
+                const found = findChapterInTree(ch.sub_chapters, targetId);
+                if (found) return found;
+            }
+            return null;
+        }
+
+        let openBookChapterIds = new Set();
+
+        function displayPageTitle(title) {
+            const cleaned = String(title || '')
+                .replace(/סיכום/g, ' ')
+                .replace(/פרוטוקול(?:ים|י)?/g, ' ')
+                .replace(/\s+([,.:;])/g, '$1')
+                .replace(/\s{2,}/g, ' ')
+                .trim();
+            return cleaned || String(title || '').trim();
+        }
+
+        function renderBookChapterTree() {
+            const container = document.getElementById('bookChapterTreeContainer');
+            if (!container || !activeBookTree) return;
+            const chapters = activeBookTree.chapters || [];
+            if (chapters.length === 0) {
+                container.innerHTML = `<div class="cook-empty">אין פרקים בספר זה עדיין. בדוק את "מרכז הצעות ואישורים" אם קיימת הצעת מבנה ממתינה, או הוסף פרק.</div>`;
+                return;
+            }
+
+            function renderNode(ch) {
+                const cov = getCoverageBadge(ch.coverage_status);
+                const isOpen = openBookChapterIds.has(ch.id);
+                const isSelectedCh = (ch.id === activeBookChapterId);
+                const entriesHtml = isOpen ? (ch.entries || []).map(en => {
+                    const isSelectedEntry = (en.entry_id === activeBookEntryId);
+                    const occIcon = en.is_primary_occurrence ? '⭐' : '🔗';
+                    const pageTitle = displayPageTitle(en.title);
+                    return `
+                        <div onclick="selectBookPage('${ch.id}', '${en.entry_id}'); event.stopPropagation();"
+                             style="cursor:pointer; padding:6px 8px; margin-top:4px; border-radius:6px; font-size:0.86rem; background:${isSelectedEntry ? 'rgba(56,189,248,0.22)' : '#0f172a'}; border:1px solid ${isSelectedEntry ? '#38bdf8' : '#1e293b'}; color:${isSelectedEntry ? '#fff' : '#cbd5e1'};">
+                            <span style="display:block; white-space:normal; line-height:1.45;">${occIcon} עמ' ${en.page_number}: ${pageTitle}</span>
+                        </div>
+                    `;
+                }).join('') : '';
+
+                const subHtml = isOpen ? (ch.sub_chapters || []).map(sub => renderNode(sub)).join('') : '';
+                const caret = isOpen ? '▾' : '▸';
+                return `
+                    <div style="margin-bottom:8px; margin-right:${ch.depth * 14}px;">
+                        <div onclick="toggleBookChapter('${ch.id}')"
+                             style="cursor:pointer; padding:8px 10px; border-radius:8px; background:${isSelectedCh ? '#1e293b' : '#0b1325'}; border:1px solid ${isSelectedCh ? '#38bdf8' : '#1e293b'};">
+                            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                                <strong style="font-size:0.9rem; color:${isSelectedCh ? '#38bdf8' : '#f8fafc'};">${caret} ${cov.icon} ${ch.title}</strong>
+                                <span style="font-size:0.72rem; color:#94a3b8;">(${ch.entries_count})</span>
+                            </div>
+                            ${ch.is_skeleton ? `<div style="font-size:0.73rem; color:#fca5a5; margin-top:2px;">🧱 פרק שלד (ממתין לאינפוגרפיקה)</div>` : ''}
+                            ${entriesHtml}
+                        </div>
+                        ${subHtml}
+                    </div>
+                `;
+            }
+
+            container.innerHTML = chapters.map(ch => renderNode(ch)).join('');
+        }
+
+        function toggleBookChapter(chapterId) {
+            if (openBookChapterIds.has(chapterId)) openBookChapterIds.delete(chapterId);
+            else openBookChapterIds.add(chapterId);
+            activeBookChapterId = chapterId;
+            renderBookChapterTree();
+        }
+
+        function selectBookChapter(chapterId) {
+            toggleBookChapter(chapterId);
+        }
+
+        function selectBookPage(chapterId, entryId) {
+            activeBookChapterId = chapterId;
+            activeBookEntryId = entryId;
+            renderBookChapterTree();
+            renderBookActivePage();
+            renderBookContextAndGaps();
+            saveCurrentReadingState();
+        }
+
+        function renderBookActivePage() {
+            const headerEl = document.getElementById('bookActivePageHeader');
+            const bodyEl = document.getElementById('bookActivePageBody');
+            const footerEl = document.getElementById('bookActivePageFooter');
+            if (!headerEl || !bodyEl || !footerEl || !activeBookTree) return;
+
+            const page = (activeBookTree.flat_pages || []).find(p => p.entry_id === activeBookEntryId);
+            const chapter = findChapterInTree(activeBookTree.chapters || [], activeBookChapterId);
+
+            if (!page) {
+                if (chapter) {
+                    const cov = getCoverageBadge(chapter.coverage_status);
+                    headerEl.innerHTML = `
+                        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap;">
+                            <div>
+                                <div style="font-size:0.8rem; color:#94a3b8;">📘 ${activeBookTree.title} &rsaquo; ${chapter.title}</div>
+                                <h3 style="margin:4px 0 0; color:#38bdf8;">${cov.icon} ${chapter.title}</h3>
+                            </div>
+                            <span class="cook-pill" style="border-color:${cov.color}; color:${cov.color};">${cov.label}</span>
+                        </div>
+                    `;
+                    bodyEl.innerHTML = `
+                        <div class="cook-empty" style="max-width:520px; padding:28px;">
+                            <h4 style="color:#fcd34d; margin-top:0;">🧱 פרק שלד / פרק ללא אינפוגרפיקות משובצות</h4>
+                            <p style="font-size:0.9rem; color:#cbd5e1;">${chapter.goal || 'פרק זה הוגדר במבנה הספר וממתין ליצירה או שיבוץ של אינפוגרפיקה.'}</p>
+                            <button type="button" class="btn-detail" onclick="promptAssignInfographicToChapter()">➕ שבץ אינפוגרפיקה קיימת לפרק זה</button>
+                        </div>
+                    `;
+                    footerEl.innerHTML = `<span style="font-size:0.82rem; color:#94a3b8;">אין דפים בפרק זה</span>`;
+                } else {
+                    headerEl.innerHTML = '';
+                    bodyEl.innerHTML = `<div class="cook-empty">בחר פרק או דף מעץ הספר מימין.</div>`;
+                    footerEl.innerHTML = '';
+                }
+                return;
+            }
+
+            const occBadge = page.is_primary_occurrence
+                ? `<span class="cook-pill" style="border-color:#22c55e; color:#86efac;">⭐ הופעה ראשית בספר</span>`
+                : `<span class="cook-pill" style="border-color:#a855f7; color:#d8b4fe;">🔗 הופעה משנית בספר</span>`;
+
+            const hasAttachedText = Boolean((page.text_file_urls && page.text_file_urls.length > 0) || (page.full_text && page.full_text.trim()));
+            const textPopupBtn = hasAttachedText
+                ? `<button type="button" class="btn-detail" style="margin:0; padding:4px 10px; background:rgba(245,158,11,0.22); border-color:#f59e0b; color:#fde68a;" onclick="openLeftTextPopupForBookPage()">📄 קובץ טקסט (Popup שמאלי)</button>`
+                : '';
+
+            headerEl.innerHTML = `
+                <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px;">
+                    <div>
+                        <div style="font-size:0.8rem; color:#94a3b8;">📘 ${activeBookTree.title} &rsaquo; ${page.chapter_title} &rsaquo; עמוד ${page.page_number} מתוך ${page.total_pages}</div>
+                        <h3 style="margin:4px 0; color:#f8fafc; font-size:1.2rem; line-height:1.45;">${displayPageTitle(page.title)}</h3>
+                        ${page.description ? `<div style="font-size:0.86rem; color:#cbd5e1;">${page.description}</div>` : ''}
+                    </div>
+                    <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                        ${occBadge}
+                        <span class="cook-pill" title="מזהה קנוני יחיד (SSOT)">ID: ${page.infographic_id} (v${page.infographic_revision})</span>
+                        ${textPopupBtn}
+                        <button type="button" class="btn-detail" style="margin:0; padding:4px 10px; background:rgba(56,189,248,0.2); border-color:#38bdf8; color:#fff;" onclick="openFullScreenItem()">⛶ מסך מלא מקסימלי</button>
+                        <button type="button" class="btn-detail" style="margin:0; padding:4px 10px; border-color:#f59e0b; color:#fcd34d;" onclick="openBookGapsPopup()">🧩 פערי ידע והקשר</button>
+                        <button type="button" class="btn-detail" style="margin:0; padding:4px 10px;" onclick="promptEditCanonicalInfographic('${page.infographic_id}', '${page.title.replace(/'/g, "\\'")}', '${(page.description || '').replace(/'/g, "\\'")}')">✏️ ערוך כותרת קנונית</button>
+                        <label class="btn-detail" style="margin:0; padding:4px 10px; background:rgba(245,158,11,0.22); border-color:#f59e0b; color:#fde68a; cursor:pointer;">
+                            📄 הוסף קובץ טקסט
+                            <input type="file" accept=".txt,.md,.csv,.json,.rtf,.log,.yaml,.yml,text/plain,text/markdown" multiple style="display:none;" onchange="attachTextToActiveBookPage(this.files); this.value='';">
+                        </label>
+                        <button type="button" class="btn-detail" style="margin:0; padding:4px 10px; border-color:#ef4444; color:#fca5a5;" onclick="removeBookEntryFromChapter('${page.entry_id}')">🗑️ הסר מפרק</button>
+                    </div>
+                </div>
+            `;
+
+            if (page.infographic_status === 'deleted' || !page.asset_ref) {
+                bodyEl.innerHTML = `
+                    <div class="cook-empty" style="border-color:#ef4444; color:#fca5a5; max-width:480px;">
+                        <h4>⚠️ אינפוגרפיקה זו סומנה כמחוקה או הוסרה</h4>
+                        <p>מזהה קנוני: <code>${page.infographic_id}</code></p>
+                    </div>
+                `;
+            } else {
+                const allBookAssets = (activeBookTree.flat_pages || []).filter(p => p.asset_ref).map(p => p.asset_ref);
+                const assetIdx = Math.max(0, allBookAssets.indexOf(page.asset_ref));
+                const galleryJson = JSON.stringify(allBookAssets).replace(/"/g, '&quot;');
+                bodyEl.innerHTML = `
+                    <div style="width:100%; flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center;">
+                        <div style="background:#000; border:1px solid #334155; border-radius:10px; padding:10px; width:100%; cursor:zoom-in;"
+                             onclick="openMediaStage('${page.asset_ref}', '${page.title.replace(/'/g, "\\'")}', JSON.parse('${galleryJson}'), ${assetIdx})">
+                            <img src="${page.asset_ref}" alt="${page.title}" class="book-letter-page-img">
+                        </div>
+                        <div style="margin-top:8px; font-size:0.8rem; color:#94a3b8;">
+                            🔍 תצוגת עמוד בגודל Letter מלא • לחץ על האינפוגרפיקה או אמור בקול <strong>"מסך מלא"</strong> / <strong>"סגור מסך מלא"</strong>
+                        </div>
+                    </div>
+                `;
+            }
+
+            const prevBtn = page.prev_entry_id
+                ? `<button type="button" class="btn-detail" style="margin:0;" onclick="navigateBookEntry('${page.prev_entry_id}')">▶ עמוד קודם</button>`
+                : `<button type="button" class="btn-detail" style="margin:0; opacity:0.4; cursor:not-allowed;" disabled>▶ עמוד קודם</button>`;
+            const nextBtn = page.next_entry_id
+                ? `<button type="button" class="btn-detail" style="margin:0;" onclick="navigateBookEntry('${page.next_entry_id}')">עמוד הבא ◀</button>`
+                : `<button type="button" class="btn-detail" style="margin:0; opacity:0.4; cursor:not-allowed;" disabled>עמוד הבא ◀</button>`;
+
+            footerEl.innerHTML = `
+                <div>${prevBtn}</div>
+                <div style="font-size:0.88rem; font-weight:700; color:#38bdf8;">עמוד ${page.page_number} מתוך ${page.total_pages}</div>
+                <div>${nextBtn}</div>
+            `;
+        }
+
+        function navigateBookEntry(targetEntryId) {
+            if (!activeBookTree || !targetEntryId) return;
+            const page = (activeBookTree.flat_pages || []).find(p => p.entry_id === targetEntryId);
+            if (page) {
+                selectBookPage(page.chapter_id, page.entry_id);
+            }
+        }
+
+        function renderBookContextAndGaps() {
+            const container = document.getElementById('bookContextAndGapsContainer');
+            if (!container || !activeBookTree) return;
+
+            const chapter = findChapterInTree(activeBookTree.chapters || [], activeBookChapterId);
+            const page = (activeBookTree.flat_pages || []).find(p => p.entry_id === activeBookEntryId);
+
+            let html = '';
+
+            if (chapter) {
+                const cov = getCoverageBadge(chapter.coverage_status);
+                html += `
+                    <div style="background:#0f172a; border:1px solid #1e293b; border-radius:8px; padding:10px; margin-bottom:10px;">
+                        <div style="font-size:0.78rem; color:#94a3b8;">פרק נוכחי</div>
+                        <div style="font-weight:700; color:#f8fafc; margin:2px 0;">${cov.icon} ${chapter.title}</div>
+                        <div style="font-size:0.82rem; color:#cbd5e1;">${chapter.goal || 'ללא הגדרת מטרת פרק'}</div>
+                    </div>
+                `;
+            }
+
+            if (page) {
+                const otherOccs = page.other_occurrences_in_book || [];
+                const wikiSyntax = `{{infographic:${page.infographic_id}}}`;
+                const deepLinkUrl = `${window.location.origin}/?view=books&book_id=${activeBookTree.id}&chapter_id=${page.chapter_id}&entry_id=${page.entry_id}`;
+                html += `
+                    <div style="background:#0f172a; border:1px solid #1e293b; border-radius:8px; padding:10px; margin-bottom:10px;">
+                        <div style="font-size:0.78rem; color:#38bdf8; font-weight:700; margin-bottom:4px;">🔗 שילוב חי ב-LLM Wiki (SSOT)</div>
+                        <div style="font-size:0.78rem; color:#cbd5e1; margin-bottom:6px;">קוד הטמעה חי לדף Wiki (ללא שכפול כותרת/קובץ):</div>
+                        <code style="display:block; background:#020617; padding:6px; border-radius:6px; color:#34d399; font-size:0.78rem; margin-bottom:6px; direction:ltr;">${wikiSyntax}</code>
+                        <button type="button" class="btn-detail" style="margin:0; padding:4px 8px; font-size:0.75rem;" onclick="navigator.clipboard.writeText('${deepLinkUrl}'); alert('קישור עמוק (Deep Link) למיקום המדויק בספר הועתק!');">📋 העתק קישור עמוק למיקום בספר</button>
+                        ${otherOccs.length > 0 ? `
+                            <div style="margin-top:8px; padding-top:8px; border-top:1px solid #1e293b; font-size:0.78rem; color:#d8b4fe;">
+                                <strong>מופיעה גם בפרקים:</strong>
+                                ${otherOccs.map(o => `<div style="cursor:pointer; text-decoration:underline; margin-top:2px;" onclick="selectBookPage('${o.chapter_id}', '${o.entry_id}')">• ${o.chapter_title} (${o.is_primary_occurrence ? 'ראשית' : 'משנית'})</div>`).join('')}
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+            }
+
+            // Knowledge Gaps list
+            const gaps = activeBookTree.knowledge_gaps || [];
+            html += `<div style="font-size:0.85rem; font-weight:700; color:#fcd34d; margin:12px 0 6px;">🧩 פערי ידע והמלצות לאינפוגרפיקות (${gaps.length})</div>`;
+            if (gaps.length === 0) {
+                html += `<div class="cook-empty" style="padding:12px; font-size:0.8rem;">לחץ על "🔍 נתח פערי ידע והמלצות" בסרגל הספר לזיהוי נושאים חסרים והמלצות לאינפוגרפיקות.</div>`;
+            } else {
+                html += gaps.map(g => {
+                    const rec = (g.recommended_infographics && g.recommended_infographics[0]) || {};
+                    const statusBadge = g.proposal_status === 'approved'
+                        ? `<span class="cook-pill" style="border-color:#22c55e; color:#86efac;">אושר (שלד נוצר)</span>`
+                        : (g.proposal_status === 'rejected'
+                            ? `<span class="cook-pill" style="border-color:#ef4444; color:#fca5a5;">נדחה</span>`
+                            : `<span class="cook-pill" style="border-color:#f59e0b; color:#fcd34d;">ממתין להחלטה</span>`);
+                    return `
+                        <div style="background:#0f172a; border:1px solid ${g.coverage_status === 'missing' ? '#ef4444' : '#f59e0b'}; border-radius:8px; padding:10px; margin-bottom:10px; font-size:0.8rem;">
+                            <div style="display:flex; justify-content:space-between; align-items:center; gap:4px; margin-bottom:4px;">
+                                <strong style="color:#f8fafc;">${g.topic_title}</strong>
+                                ${statusBadge}
+                            </div>
+                            <div style="color:#cbd5e1; margin-bottom:6px;">${g.rationale}</div>
+                            ${rec.proposed_title ? `
+                                <div style="background:#020617; border:1px solid #1e293b; border-radius:6px; padding:8px; margin-bottom:6px;">
+                                    <div style="color:#38bdf8; font-weight:700;">💡 המלצה: ${rec.proposed_title}</div>
+                                    <div style="color:#94a3b8; font-size:0.75rem; margin-top:2px;">📊 סוג תרשים: ${rec.diagram_type || '-'}</div>
+                                    <div style="color:#fcd34d; font-size:0.75rem; margin-top:2px;">❓ שאלת מיקוד: ${rec.focus_question || '-'}</div>
+                                    ${(rec.visual_key_points && rec.visual_key_points.length) ? `
+                                        <ul style="margin:4px 0 0; padding-right:16px; color:#cbd5e1; font-size:0.75rem;">
+                                            ${rec.visual_key_points.map(kp => `<li>${kp}</li>`).join('')}
+                                        </ul>
+                                    ` : ''}
+                                </div>
+                            ` : ''}
+                            ${g.proposal_status === 'pending' ? `
+                                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                                    <button type="button" class="btn-detail" style="margin:0; padding:3px 8px; font-size:0.75rem; border-color:#22c55e; color:#86efac;" onclick="decideGap('${g.id}', 'approved')">✅ אשר והוסף פרק שלד</button>
+                                    <button type="button" class="btn-detail" style="margin:0; padding:3px 8px; font-size:0.75rem; border-color:#ef4444; color:#fca5a5;" onclick="decideGap('${g.id}', 'rejected')">❌ דחה</button>
+                                </div>
+                            ` : ''}
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            container.innerHTML = html;
+        }
+
+        function renderApprovalsQueue() {
+            const container = document.getElementById('changesetsQueueContainer');
+            if (!container) return;
+            const changesets = activeBookTree ? (activeBookTree.changesets || []) : [];
+            if (changesets.length === 0) {
+                container.innerHTML = `<div class="cook-empty">אין הצעות שינוי (ChangeSets) עבור הספר הנבחר. לחץ על "✨ בנה הצעת ספר אוטומטית" מתוך תצוגת הספר כדי לייצר הצעת מבנה מנומקת.</div>`;
+                return;
+            }
+
+            container.innerHTML = changesets.map(cs => {
+                const ops = cs.operations || {};
+                const beforeChapters = (ops.before_snapshot && ops.before_snapshot.chapters) || [];
+                const afterChapters = ops.proposed_chapters || [];
+                const isPending = cs.status === 'pending_approval';
+                const statusColor = cs.status === 'approved' ? '#22c55e' : (cs.status === 'pending_approval' ? '#f59e0b' : '#ef4444');
+
+                return `
+                    <div style="background:#0f172a; border:1px solid ${statusColor}; border-radius:10px; padding:14px; margin-bottom:14px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+                            <div>
+                                <strong style="color:#f8fafc; font-size:1rem;">${cs.title}</strong>
+                                <span class="cook-pill" style="margin-right:8px; border-color:${statusColor}; color:${statusColor};">${cs.status}</span>
+                                <span class="cook-pill">גרסת בסיס: v${cs.base_revision}</span>
+                            </div>
+                            ${isPending ? `
+                                <div style="display:flex; gap:8px;">
+                                    <button type="button" class="btn-detail" style="margin:0; background:#16a34a; color:#fff; border-color:#22c55e;" onclick="approveChangeSet('${cs.id}', ${cs.base_revision})">✅ אשר והחל שינוי אטומית</button>
+                                    <button type="button" class="btn-detail" style="margin:0; border-color:#ef4444; color:#fca5a5;" onclick="rejectChangeSet('${cs.id}')">❌ דחה הצעה</button>
+                                </div>
+                            ` : ''}
+                        </div>
+                        <div style="font-size:0.88rem; color:#cbd5e1; margin-bottom:10px;"><strong>נימוק ההצעה:</strong> ${cs.rationale}</div>
+                        ${ops.mode === 'replace_structure' ? `
+                            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+                                <div style="background:#020617; border:1px solid #1e293b; border-radius:8px; padding:10px;">
+                                    <strong style="color:#94a3b8; font-size:0.84rem;">לפני (גרסה v${cs.base_revision} — ${beforeChapters.length} פרקים):</strong>
+                                    <ul style="margin:6px 0 0; padding-right:18px; font-size:0.82rem; color:#94a3b8;">
+                                        ${beforeChapters.length ? beforeChapters.map(c => `<li>${c.title}</li>`).join('') : '<li>(ספר ריק / טיוטה ראשונית)</li>'}
+                                    </ul>
+                                </div>
+                                <div style="background:#020617; border:1px solid #38bdf8; border-radius:8px; padding:10px;">
+                                    <strong style="color:#38bdf8; font-size:0.84rem;">אחרי מוצע (${afterChapters.length} פרקים):</strong>
+                                    <ul style="margin:6px 0 0; padding-right:18px; font-size:0.82rem; color:#e2e8f0;">
+                                        ${afterChapters.map(c => `<li><strong>${c.title}</strong> (${(c.entries || []).length} אינפוגרפיקות — ${c.coverage_status})</li>`).join('')}
+                                    </ul>
+                                </div>
+                            </div>
+                        ` : `
+                            <div style="background:#020617; border:1px solid #38bdf8; border-radius:8px; padding:10px; font-size:0.84rem; color:#e2e8f0;">
+                                שיבוץ אינפוגרפיקה: <strong>${ops.infographic_title || ops.infographic_id}</strong> &larr; פרק יעד: <strong>${ops.target_chapter_title}</strong>
+                            </div>
+                        `}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function populateNewBookDomains(defaultDomain) {
+            const sel = document.getElementById('newBookDomainSelect');
+            if (!sel) return;
+            const entries = Object.entries(domainConfig || {});
+            const fallbackDomains = [
+                ['garden', '🌱 גינון (garden)'],
+                ['culinary', '🍳 קולינריה (culinary)'],
+                ['health', '🩺 בריאות (health)'],
+                ['foraging', '🍄 ליקוט (foraging)'],
+                ['diet', '🥗 דיאטה ותזונה (diet)'],
+                ['hair', '💇 שיער וקרקפת (hair)'],
+                ['mental', '🧠 מנטלי (mental)'],
+                ['exercise', '🏋️ אימון ותנועה (exercise)'],
+                ['financial', '💰 כלכלי (financial)'],
+                ['general', '📚 כללי (general)']
+            ];
+            if (entries.length > 0) {
+                sel.innerHTML = entries.map(([key, info]) => {
+                    const label = (info && info.label_he) ? `${info.label_he} (${key})` : key;
+                    return `<option value="${key}" ${key === defaultDomain ? 'selected' : ''}>${label}</option>`;
+                }).join('');
+            } else {
+                sel.innerHTML = fallbackDomains.map(([key, label]) =>
+                    `<option value="${key}" ${key === defaultDomain ? 'selected' : ''}>${label}</option>`
+                ).join('');
+            }
+        }
+
+        function onNewBookDomainChange() {
+            const sel = document.getElementById('newBookDomainSelect');
+            const titleInput = document.getElementById('newBookTitleInput');
+            if (!sel || !titleInput) return;
+            const dKey = sel.value;
+            const dLabel = (domainConfig && domainConfig[dKey] && domainConfig[dKey].label_he) ? domainConfig[dKey].label_he : dKey;
+            if (!titleInput.value || titleInput.value.startsWith('ספר ויזואלי:')) {
+                titleInput.value = `ספר ויזואלי: ${dLabel}`;
+            }
+        }
+
+        function closeCreateBookModal() {
+            const modal = document.getElementById('createBookModal');
+            if (modal) modal.style.display = 'none';
+        }
+
+        async function promptCreateBook(defaultBuildMode = 'auto_apply') {
+            const modal = document.getElementById('createBookModal');
+            const preferredDomain = (typeof currentDomain !== 'undefined' && currentDomain && currentDomain !== 'all')
+                ? currentDomain
+                : (activeBookTree ? activeBookTree.domain : 'garden');
+            populateNewBookDomains(preferredDomain);
+            const buildSel = document.getElementById('newBookBuildMode');
+            if (buildSel) buildSel.value = defaultBuildMode;
+            onNewBookDomainChange();
+            if (modal) modal.style.display = 'flex';
+        }
+
+        async function submitCreateBookModal() {
+            const domain = document.getElementById('newBookDomainSelect')?.value || 'general';
+            const title = (document.getElementById('newBookTitleInput')?.value || '').trim() || `ספר ויזואלי: ${domain}`;
+            const buildMode = document.getElementById('newBookBuildMode')?.value || 'auto_apply';
+            const btn = document.getElementById('submitCreateBookBtn');
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = '⏳ בונה ספר...';
+            }
+            try {
+                if (buildMode === 'empty') {
+                    const res = await fetch('/api/v1/books', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ title, domain })
+                    });
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(data.detail || 'שגיאה ביצירת ספר');
+                    closeCreateBookModal();
+                    await refreshBooksAndApprovals(data.book.id);
+                    await switchPrimaryView('books');
+                } else {
+                    const propRes = await fetch('/api/v1/book-proposals', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ domain, title })
+                    });
+                    const propData = await propRes.json();
+                    if (!propRes.ok || !propData.changeset) {
+                        throw new Error(propData.detail || 'שגיאה בבניית הצעת ספר');
+                    }
+                    const cs = propData.changeset;
+                    if (buildMode === 'auto_apply') {
+                        const appRes = await fetch(`/api/v1/changesets/${cs.id}/approve`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ base_revision: cs.base_revision })
+                        });
+                        if (!appRes.ok) {
+                            const appErr = await appRes.json();
+                            throw new Error(appErr.detail || 'שגיאה בהחלת מבנה הספר');
+                        }
+                        closeCreateBookModal();
+                        await refreshBooksAndApprovals(cs.book_id);
+                        await switchPrimaryView('books');
+                    } else {
+                        closeCreateBookModal();
+                        await refreshBooksAndApprovals(cs.book_id);
+                        await switchPrimaryView('approvals');
+                    }
+                }
+            } catch (e) {
+                alert(e.message || 'שגיאה ביצירת ספר');
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.textContent = '🚀 צור ספר עכשיו';
+                }
+            }
+        }
+
+        async function promptAddChapter() {
+            if (!activeBookTree) {
+                alert('בחר או צור ספר תחילה.');
+                return;
+            }
+            const title = prompt('כותרת הפרק / תת-הפרק החדש:');
+            if (!title) return;
+            const goal = prompt('מטרת הפרק (אופציונלי):', '');
+            const asSub = activeBookChapterId && confirm('האם ליצור כתת-פרק תחת הפרק המסומן כרגע? (אישור = תת-פרק, ביטול = פרק ראשי)');
+            const res = await fetch(`/api/v1/books/${activeBookTree.id}/chapters`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    title,
+                    goal: goal || '',
+                    parent_id: asSub ? activeBookChapterId : null
+                })
+            });
+            const data = await res.json();
+            if (res.ok) {
+                await loadVisualBookTree(activeBookTree.id, data.chapter.id);
+            } else {
+                alert(data.detail || 'שגיאה ביצירת פרק');
+            }
+        }
+
+        function closeAssignInfographicModal() {
+            const modal = document.getElementById('assignInfographicModal');
+            if (modal) modal.style.display = 'none';
+        }
+
+        async function promptAssignInfographicToChapter() {
+            if (!activeBookTree || !activeBookChapterId) {
+                alert('בחר ספר ופרק בעץ הפרקים מימין תחילה.');
+                return;
+            }
+            const infRes = await fetch('/api/v1/infographics');
+            const infData = await infRes.json();
+            allInfographicsCache = infData.infographics || [];
+            const domainInfs = allInfographicsCache.filter(i => i.primary_domain === activeBookTree.domain);
+            const listToShow = domainInfs.length > 0 ? domainInfs : allInfographicsCache;
+            const sel = document.getElementById('assignInfographicSelect');
+            if (sel) {
+                sel.innerHTML = listToShow.map(inf =>
+                    `<option value="${inf.id}">🖼️ ${inf.title} [${inf.primary_domain}] (${inf.id})</option>`
+                ).join('');
+            }
+            const modal = document.getElementById('assignInfographicModal');
+            if (modal) modal.style.display = 'flex';
+        }
+
+        async function submitAssignInfographicModal() {
+            const chosenId = document.getElementById('assignInfographicSelect')?.value;
+            if (!chosenId || !activeBookTree || !activeBookChapterId) return;
+            const res = await fetch(`/api/v1/books/${activeBookTree.id}/entries`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    chapter_id: activeBookChapterId,
+                    infographic_id: chosenId
+                })
+            });
+            const data = await res.json();
+            if (res.ok) {
+                closeAssignInfographicModal();
+                await loadVisualBookTree(activeBookTree.id, activeBookChapterId, data.entry.id);
+            } else {
+                alert(data.detail || 'שגיאה בשיבוץ אינפוגרפיקה');
+            }
+        }
+
+        async function promptEditCanonicalInfographic(infographicId, currentTitle, currentDesc) {
+            const newTitle = prompt('עריכת כותרת קנונית לאינפוגרפיקה (תתעדכן מיד בגלריה, בכל הפרקים בספרים וב-LLM Wiki):', currentTitle);
+            if (newTitle === null) return;
+            const newDesc = prompt('עריכת תיאור קנוני:', currentDesc || '');
+            const res = await fetch(`/api/v1/infographics/${infographicId}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    title: newTitle.trim() || currentTitle,
+                    description: newDesc !== null ? newDesc : currentDesc
+                })
+            });
+            if (res.ok) {
+                if (activeBookTree) {
+                    await loadVisualBookTree(activeBookTree.id, activeBookChapterId, activeBookEntryId);
+                }
+                await loadRecords();
+            } else {
+                const err = await res.json();
+                alert(err.detail || 'שגיאה בעדכון אינפוגרפיקה');
+            }
+        }
+
+        async function removeBookEntryFromChapter(entryId) {
+            if (!activeBookTree || !confirm('להסיר את שיבוץ האינפוגרפיקה מפרק זה? (הקובץ והאינפוגרפיקה בגלריה לא יימחקו)')) return;
+            const res = await fetch(`/api/v1/books/${activeBookTree.id}/entries/${entryId}`, { method: 'DELETE' });
+            if (res.ok) {
+                activeBookEntryId = null;
+                await loadVisualBookTree(activeBookTree.id, activeBookChapterId);
+            }
+        }
+
+        async function triggerAutoBookProposal() {
+            if (!activeBookTree) {
+                await promptCreateBook('proposal_queue');
+                return;
+            }
+            const domain = activeBookTree.domain;
+            const bookId = activeBookTree.id;
+            const res = await fetch('/api/v1/book-proposals', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ domain, book_id: bookId })
+            });
+            const data = await res.json();
+            if (res.ok && data.changeset) {
+                await refreshBooksAndApprovals(data.changeset.book_id);
+                await switchPrimaryView('approvals');
+            } else {
+                alert(data.detail || 'שגיאה ביצירת הצעת ספר');
+            }
+        }
+
+        async function proposeAssignNewInfographic(infographicId) {
+            if (!activeBookTree) return;
+            const res = await fetch(`/api/v1/books/${activeBookTree.id}/assign-infographic-proposal`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    infographic_id: infographicId,
+                    target_chapter_id: activeBookChapterId
+                })
+            });
+            const data = await res.json();
+            if (res.ok) {
+                await refreshBooksAndApprovals(activeBookTree.id);
+                await switchPrimaryView('approvals');
+            } else {
+                alert(data.detail || 'שגיאה ביצירת הצעת שיבוץ');
+            }
+        }
+
+        async function approveChangeSet(changesetId, baseRevision) {
+            const res = await fetch(`/api/v1/changesets/${changesetId}/approve`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ base_revision: baseRevision })
+            });
+            const data = await res.json();
+            if (res.ok) {
+                await refreshBooksAndApprovals(data.book_id);
+                await switchPrimaryView('books');
+            } else {
+                alert(data.detail || 'שגיאה באישור ההצעה (בדוק אם גרסת הבסיס התיישנה)');
+                await refreshBooksAndApprovals();
+            }
+        }
+
+        async function rejectChangeSet(changesetId) {
+            const res = await fetch(`/api/v1/changesets/${changesetId}/reject`, { method: 'POST' });
+            if (res.ok) {
+                await refreshBooksAndApprovals(activeBookTree ? activeBookTree.id : null);
+            }
+        }
+
+        // =====================================================================
+        // MAXIMAL LEFT-SIDE TEXT FILE POPUP CONTROLLER
+        // =====================================================================
+        let leftTextPopupFontSize = 18;
+
+        function showLeftTextPopupContent(title, textContent, textFileUrls = [], activeUrl = '') {
+            const popup = document.getElementById('textFileLeftPopup');
+            const titleEl = document.getElementById('leftTextPopupTitle');
+            const bodyEl = document.getElementById('leftTextPopupBody');
+            const filesBar = document.getElementById('leftTextPopupFilesBar');
+            if (!popup || !titleEl || !bodyEl) return;
+
+            titleEl.textContent = title || 'קובץ טקסט מצורף';
+            bodyEl.textContent = (textContent || '').trim() || 'אין תוכן טקסט להצגה.';
+            bodyEl.style.fontSize = `${leftTextPopupFontSize}px`;
+
+            if (filesBar) {
+                if (Array.isArray(textFileUrls) && textFileUrls.length > 0) {
+                    filesBar.style.display = 'flex';
+                    filesBar.innerHTML = `<span style="font-size:0.78rem; color:#94a3b8; font-weight:700;">קבצים מצורפים:</span>` +
+                        textFileUrls.map(tu => {
+                            const cleanName = decodeURIComponent(tu.split('/').pop().replace(/^[0-9a-f]{10}_/i, ''));
+                            const isCurrent = (tu === activeUrl);
+                            return `
+                                <button type="button" onclick="openLeftTextPopupFromUrl('${tu}', '${(title || '').replace(/'/g, "\\'")}')"
+                                        style="background:${isCurrent ? 'rgba(245,158,11,0.28)' : '#0f172a'}; border:1px solid #f59e0b; color:#fde68a; padding:3px 9px; border-radius:6px; font-size:0.78rem; font-weight:700; cursor:pointer;">
+                                    📄 ${cleanName}
+                                </button>
+                                <a href="${tu}" target="_blank" style="color:#38bdf8; font-size:0.76rem; text-decoration:none;" title="פתח קובץ מקור בלשונית נפרדת">↗</a>
+                            `;
+                        }).join('');
+                } else {
+                    filesBar.style.display = 'none';
+                }
+            }
+
+            popup.classList.add('open');
+        }
+
+        async function openLeftTextPopupFromUrl(fileUrl, title = '', recordId = '') {
+            const r = recordId ? currentRecords.find(item => String(item.id) === String(recordId)) : null;
+            const urls = r ? recordTextFileUrls(r) : (fileUrl ? [fileUrl] : []);
+            try {
+                const res = await fetch(fileUrl);
+                if (res.ok) {
+                    const text = await res.text();
+                    const cleanName = decodeURIComponent(fileUrl.split('/').pop().replace(/^[0-9a-f]{10}_/i, ''));
+                    showLeftTextPopupContent(title ? `${title} — ${cleanName}` : cleanName, text, urls, fileUrl);
+                    return;
+                }
+            } catch (e) {
+                console.warn('Could not fetch raw text file, falling back to record transcript:', e);
+            }
+            if (r) {
+                showLeftTextPopupContent(r.title, r.transcript || r.summary || '', urls, fileUrl);
+            }
+        }
+
+        async function openLeftTextPopupForRecord(recordId) {
+            const r = currentRecords.find(item => String(item.id) === String(recordId));
+            if (!r) return;
+            const textUrls = recordTextFileUrls(r);
+            if (textUrls.length > 0 && (!r.transcript || r.transcript.startsWith('קבצי אינפוגרפיקה הועלו:'))) {
+                await openLeftTextPopupFromUrl(textUrls[0], r.title, r.id);
+                return;
+            }
+            const content = (r.transcript && !r.transcript.startsWith('קבצי אינפוגרפיקה הועלו:'))
+                ? r.transcript
+                : (r.summary || '');
+            if (content.trim()) {
+                showLeftTextPopupContent(r.title, content, textUrls, textUrls[0] || '');
+            } else if (textUrls.length > 0) {
+                await openLeftTextPopupFromUrl(textUrls[0], r.title, r.id);
+            }
+        }
+
+        async function openLeftTextPopupForBookPage() {
+            if (!activeBookTree || !activeBookEntryId) return;
+            const page = (activeBookTree.flat_pages || []).find(p => p.entry_id === activeBookEntryId);
+            if (!page) return;
+            const textUrls = page.text_file_urls || [];
+            const fullText = (page.full_text || page.description || '').trim();
+            if (fullText) {
+                showLeftTextPopupContent(page.title, fullText, textUrls, textUrls[0] || '');
+            } else if (textUrls.length > 0) {
+                await openLeftTextPopupFromUrl(textUrls[0], page.title);
+            }
+        }
+
+        function closeLeftTextPopup() {
+            const popup = document.getElementById('textFileLeftPopup');
+            if (popup) {
+                popup.classList.remove('open');
+                popup.classList.remove('maximized');
+            }
+        }
+
+        function toggleMaximizeLeftTextPopup() {
+            const popup = document.getElementById('textFileLeftPopup');
+            const btn = document.getElementById('leftTextPopupMaxBtn');
+            if (!popup) return;
+            popup.classList.toggle('maximized');
+            const isMax = popup.classList.contains('maximized');
+            if (btn) {
+                btn.textContent = isMax ? '🗗 חזור לחלון שמאלי' : '⛶ רוחב מסך מלא';
+            }
+        }
+
+        function adjustLeftTextPopupFont(delta) {
+            leftTextPopupFontSize = Math.max(13, Math.min(34, leftTextPopupFontSize + delta));
+            const bodyEl = document.getElementById('leftTextPopupBody');
+            if (bodyEl) bodyEl.style.fontSize = `${leftTextPopupFontSize}px`;
+        }
+
+        function speakLeftTextPopup() {
+            const bodyEl = document.getElementById('leftTextPopupBody');
+            if (bodyEl && bodyEl.textContent) {
+                speakMedia(bodyEl.textContent);
+            }
+        }
+
+        function copyLeftTextPopup() {
+            const bodyEl = document.getElementById('leftTextPopupBody');
+            if (bodyEl && bodyEl.textContent) {
+                navigator.clipboard.writeText(bodyEl.textContent).then(() => {
+                    alert('תוכן קובץ הטקסט הועתק ללוח!');
+                });
+            }
+        }
+
+        function openBookGapsPopup() {
+            renderBookContextAndGaps();
+            const modal = document.getElementById('bookGapsPopupModal');
+            if (modal) modal.style.display = 'flex';
+        }
+
+        function closeBookGapsPopup() {
+            const modal = document.getElementById('bookGapsPopupModal');
+            if (modal) modal.style.display = 'none';
+        }
+
+        async function runAndRefreshGapAnalysisInPopup() {
+            if (!activeBookTree) return;
+            const res = await fetch(`/api/v1/books/${activeBookTree.id}/gap-analysis`, { method: 'POST' });
+            if (res.ok) {
+                await loadVisualBookTree(activeBookTree.id, activeBookChapterId, activeBookEntryId);
+                openBookGapsPopup();
+            } else {
+                const err = await res.json();
+                alert(err.detail || 'שגיאה בניתוח פערי ידע');
+            }
+        }
+
+        async function triggerBookGapAnalysis() {
+            if (!activeBookTree) {
+                alert('בחר ספר תחילה.');
+                return;
+            }
+            const gaps = activeBookTree.knowledge_gaps || [];
+            if (gaps.length === 0) {
+                await runAndRefreshGapAnalysisInPopup();
+            } else {
+                openBookGapsPopup();
+            }
+        }
+
+        async function decideGap(gapId, decision) {
+            const res = await fetch(`/api/v1/gaps/${gapId}/decide`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    decision,
+                    create_skeleton_chapter: (decision === 'approved')
+                })
+            });
+            if (res.ok && activeBookTree) {
+                await loadVisualBookTree(activeBookTree.id, activeBookChapterId, activeBookEntryId);
+            }
+        }
+
+        async function promptRollbackBook() {
+            if (!activeBookTree) return;
+            const targetRevStr = prompt(`גרסת הספר הנוכחית היא v${activeBookTree.revision}. לאיזו גרסה קודמת תרצה לשחזר (1 עד ${Math.max(1, activeBookTree.revision - 1)})?`, String(Math.max(1, activeBookTree.revision - 1)));
+            if (!targetRevStr) return;
+            const targetRevision = parseInt(targetRevStr, 10);
+            if (isNaN(targetRevision) || targetRevision < 1) return;
+            const res = await fetch(`/api/v1/books/${activeBookTree.id}/rollback`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ target_revision: targetRevision })
+            });
+            const data = await res.json();
+            if (res.ok) {
+                await loadVisualBookTree(activeBookTree.id);
+            } else {
+                alert(data.detail || 'שגיאה בשחזור גרסה');
+            }
+        }
+
+        async function checkUrlDeepLinkForBooks() {
+            const params = new URLSearchParams(window.location.search);
+            const view = params.get('view');
+            const bookId = params.get('book_id');
+            const chapterId = params.get('chapter_id');
+            const entryId = params.get('entry_id');
+            if (view === 'books' || bookId) {
+                await switchPrimaryView('books');
+                if (bookId) {
+                    const sel = document.getElementById('visualBookSelect');
+                    if (sel) sel.value = bookId;
+                    await loadVisualBookTree(bookId, chapterId, entryId);
+                }
+            }
+        }
+
         if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', loadDomainConfig);
+            document.addEventListener('DOMContentLoaded', () => {
+                loadDomainConfig();
+                checkUrlDeepLinkForBooks();
+            });
         } else {
             loadDomainConfig();
+            checkUrlDeepLinkForBooks();
         }
     </script>
 </body>

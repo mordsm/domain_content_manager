@@ -41,7 +41,10 @@ def test_yaml_config_and_sub_topics():
     cfg = domain_config_manager.get_domains_dict()
     assert "mental" in cfg
     assert "financial" in cfg
+    assert "exercise" in cfg
     assert "mindfulness_meditation" in cfg["mental"]["sub_topics"]
+    for topic in ("yoga", "qigong", "strength", "calisthenics", "stretching", "sport"):
+        assert topic in cfg["exercise"]["sub_topics"]
 
     # Test sub-topic auto detection from text
     res = llm_service.analyze_content("אימון מדיטציה ונשימות להרגעת סטרס")

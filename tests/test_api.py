@@ -9,6 +9,11 @@ def setup_db():
 
 client = TestClient(app)
 
+def test_api_health():
+    res = client.get("/api/health")
+    assert res.status_code == 200
+    assert res.json()["service"] == "domain-content-manager"
+
 def test_api_root():
     res = client.get("/")
     assert res.status_code == 200

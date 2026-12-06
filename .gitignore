@@ -11,6 +11,7 @@ _run_temp.bat
 scratch_script.js
 *.sqlite
 .env
+.runtime/
 vault/00 Inbox/*
 !vault/00 Inbox/.gitkeep
 

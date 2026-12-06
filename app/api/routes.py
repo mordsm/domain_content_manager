@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 from app.schemas.content import ContentCaptureRequest, ContentEnrichRequest, CookPilotRequest, ContentUpdateRequest
 from app.schemas.voice import VoiceCaptureRequest
 from app.db.database import engine
-from app.db.models import ContentRecord, ContentRelation
+from app.db.models import ContentRecord, ContentRelation, Infographic, ItemInfographic
 from sqlmodel import Session, select
 from app.domain.capture import capture_engine
 from app.domain.enrichment import enrichment_engine
@@ -16,12 +16,29 @@ from app.domain.retrieval import retrieval_engine
 from app.domain.output_builder import output_builder_engine
 from app.domain.obsidian_sync import obsidian_sync_engine
 from app.domain.cook_pilot import cook_pilot_engine
+from app.domain.visual_books import visual_books_engine
 from app.config import settings
 from app.services.config_service import domain_config_manager
 from app.services.video_metadata import fetch_video_metadata
-from app.services.noa_speech import synthesize_noa
+from app.services.noa_speech import synthesize_speech
 
 router = APIRouter(prefix="/api/v1")
+
+TEXT_UPLOAD_EXTENSIONS = (".txt", ".md", ".csv", ".json", ".rtf", ".log", ".yaml", ".yml", ".html", ".htm")
+
+
+def _is_text_filename(filename: str) -> bool:
+    lower = (filename or "").lower().split("?")[0]
+    return any(lower.endswith(ext) for ext in TEXT_UPLOAD_EXTENSIONS)
+
+
+def _decode_text_bytes(raw_bytes: bytes) -> str:
+    for enc in ("utf-8-sig", "utf-8", "cp1255", "windows-1255", "latin-1"):
+        try:
+            return raw_bytes.decode(enc).strip()
+        except Exception:
+            continue
+    return raw_bytes.decode("utf-8", errors="replace").strip()
 
 class SpeechRequest(BaseModel):
     text: str = Field(min_length=1, max_length=900)
@@ -29,10 +46,10 @@ class SpeechRequest(BaseModel):
 
 @router.post("/speech")
 def speak_text(body: SpeechRequest):
-    audio = synthesize_noa(body.text)
+    audio, media_type = synthesize_speech(body.text)
     if not audio:
-        raise HTTPException(status_code=503, detail="קול נועה אינו זמין כרגע")
-    return Response(content=audio, media_type="audio/wav")
+        raise HTTPException(status_code=503, detail="קול ההקראה אינו זמין כרגע")
+    return Response(content=audio, media_type=media_type)
 
 
 @router.get("/config/domains")
@@ -65,6 +82,7 @@ def capture_content(req: ContentCaptureRequest):
         custom_tags=req.custom_tags
     )
     obsidian_sync_engine.export_record_to_markdown(record)
+    visual_books_engine.sync_infographics_from_records()
     return {"status": "CAPTURED", "record_id": record.id, "title": record.title, "domain": record.primary_domain}
 
 @router.post("/capture/upload")
@@ -93,6 +111,8 @@ async def upload_file_capture(
         raise HTTPException(status_code=400, detail="לא נשלח קובץ או קישור לקליטה")
 
     saved_urls = []
+    image_saved_urls = []
+    extracted_texts = []
     file_names = []
 
     for item in upload_list:
@@ -103,8 +123,15 @@ async def upload_file_capture(
         with open(file_path, "wb") as f:
             f.write(content_bytes)
             
-        saved_urls.append(f"/data/uploads/{unique_filename}")
+        file_url = f"/data/uploads/{unique_filename}"
+        saved_urls.append(file_url)
         file_names.append(item.filename)
+        if _is_text_filename(item.filename):
+            decoded_txt = _decode_text_bytes(content_bytes)
+            if decoded_txt:
+                extracted_texts.append(decoded_txt)
+        else:
+            image_saved_urls.append(file_url)
 
     # Combine video source_url with uploaded files so both coexist in the same cell
     combined_sources = []
@@ -128,13 +155,16 @@ async def upload_file_capture(
         else:
             record_title = "רשומה חדשה"
 
-    record_text = content_text or ""
+    record_text = (content_text or "").strip()
+    for ext_txt in extracted_texts:
+        if ext_txt not in record_text:
+            record_text = f"{record_text}\n\n{ext_txt}".strip() if record_text else ext_txt
     
     record = capture_engine.capture_text_or_url(
         title=record_title,
         content_text=record_text,
         source_url=web_url,
-        original_media_url=saved_urls[0] if saved_urls else None,
+        original_media_url=image_saved_urls[0] if image_saved_urls else None,
         source_type=source_type,
         workspace_id=workspace_id,
         owner_id=owner_id,
@@ -144,6 +174,7 @@ async def upload_file_capture(
         custom_tags=parsed_tags
     )
     obsidian_sync_engine.export_record_to_markdown(record)
+    visual_books_engine.sync_infographics_from_records()
     return {
         "status": "UPLOADED_AND_CAPTURED",
         "record_id": record.id,
@@ -249,6 +280,7 @@ def plan_cook(req: CookPilotRequest):
     )
 
 @router.post("/records/{record_id}/cover-image")
+@router.post("/records/{record_id}/text-file")
 async def add_record_cover_image(
     record_id: str,
     files: List[UploadFile] = File(None),
@@ -261,16 +293,26 @@ async def add_record_cover_image(
     if file and file.filename and file not in upload_list:
         upload_list.append(file)
     if not upload_list:
-        raise HTTPException(status_code=400, detail="לא נבחר קובץ אינפוגרפיקה להעלאה")
+        raise HTTPException(status_code=400, detail="לא נבחר קובץ אינפוגרפיקה או טקסט להעלאה")
 
     added_urls: list[str] = []
+    added_image_urls: list[str] = []
+    extracted_texts: list[str] = []
+
     for item in upload_list:
         unique_filename = f"{uuid.uuid4().hex[:10]}_{item.filename}"
         file_path = uploads_dir / unique_filename
         content_bytes = await item.read()
         with open(file_path, "wb") as f:
             f.write(content_bytes)
-        added_urls.append(f"/data/uploads/{unique_filename}")
+        file_url = f"/data/uploads/{unique_filename}"
+        added_urls.append(file_url)
+        if _is_text_filename(item.filename):
+            decoded_txt = _decode_text_bytes(content_bytes)
+            if decoded_txt:
+                extracted_texts.append(decoded_txt)
+        else:
+            added_image_urls.append(file_url)
 
     with Session(engine) as session:
         record = session.get(ContentRecord, record_id)
@@ -291,21 +333,53 @@ async def add_record_cover_image(
 
         combined = existing_urls + added_urls
         record.source_url = combined[0] if len(combined) == 1 else json.dumps(combined, ensure_ascii=False)
-        if not record.original_media_url and added_urls:
-            record.original_media_url = added_urls[0]
+        if not record.original_media_url and added_image_urls:
+            record.original_media_url = added_image_urls[0]
+
+        if extracted_texts:
+            current_transcript = (record.transcript or "").strip()
+            if current_transcript.startswith("קבצי אינפוגרפיקה הועלו:"):
+                current_transcript = ""
+            for ext_txt in extracted_texts:
+                if ext_txt not in current_transcript:
+                    current_transcript = f"{current_transcript}\n\n{ext_txt}".strip() if current_transcript else ext_txt
+            record.transcript = current_transcript
+
+            current_summary = (record.summary or "").strip()
+            if (
+                not current_summary
+                or current_summary == (record.title or "").strip()
+                or current_summary.startswith("קבצי אינפוגרפיקה הועלו:")
+            ):
+                record.summary = current_transcript[:240] + ("..." if len(current_transcript) > 240 else "")
+
+            # Also update canonical Infographic description if linked
+            item_links = session.exec(
+                select(ItemInfographic).where(ItemInfographic.item_id == record.id)
+            ).all()
+            for lnk in item_links:
+                inf_obj = session.get(Infographic, lnk.infographic_id)
+                if inf_obj:
+                    inf_obj.description = record.summary or record.transcript
+                    inf_obj.revision += 1
+                    session.add(inf_obj)
 
         session.add(record)
         session.commit()
         session.refresh(record)
 
         obsidian_sync_engine.export_record_to_markdown(record)
+        visual_books_engine.sync_infographics_from_records(session)
         return {
             "status": "COVER_IMAGE_ADDED",
             "record_id": record.id,
             "added_count": len(added_urls),
             "added_urls": added_urls,
-            "cover_url": added_urls[0],
+            "cover_url": added_image_urls[0] if added_image_urls else added_urls[0],
             "source_url": record.source_url,
+            "extracted_text": "\n\n".join(extracted_texts),
+            "transcript": record.transcript,
+            "summary": record.summary,
         }
 
 @router.get("/records/{record_id}/markdown")
@@ -326,6 +400,24 @@ def delete_record(record_id: str):
         if not record:
             raise HTTPException(status_code=404, detail="רשומה לא נמצאה")
         
+        # Delete related ItemInfographic links and soft-delete orphaned Infographics
+        item_links = session.exec(
+            select(ItemInfographic).where(ItemInfographic.item_id == record_id)
+        ).all()
+        affected_inf_ids = [lnk.infographic_id for lnk in item_links]
+        for lnk in item_links:
+            session.delete(lnk)
+        session.flush()
+        for inf_id in affected_inf_ids:
+            other_links = session.exec(
+                select(ItemInfographic).where(ItemInfographic.infographic_id == inf_id)
+            ).all()
+            if not other_links:
+                inf_obj = session.get(Infographic, inf_id)
+                if inf_obj:
+                    inf_obj.status = "deleted"
+                    session.add(inf_obj)
+
         # Delete related links
         relations = session.exec(
             select(ContentRelation).where(
@@ -372,8 +464,383 @@ def update_record(record_id: str, req: ContentUpdateRequest):
         session.commit()
         session.refresh(record)
 
+        # Keep single-image canonical Infographic synchronized when record is edited from Gallery
+        visual_books_engine.sync_infographics_from_records(session)
+        item_links = session.exec(
+            select(ItemInfographic).where(ItemInfographic.item_id == record.id)
+        ).all()
+        if len(item_links) == 1:
+            inf_obj = session.get(Infographic, item_links[0].infographic_id)
+            if inf_obj:
+                if req.title is not None:
+                    inf_obj.title = req.title
+                if req.summary is not None:
+                    inf_obj.description = req.summary
+                if req.primary_domain is not None:
+                    inf_obj.primary_domain = req.primary_domain
+                if req.sub_topics is not None:
+                    inf_obj.sub_topics_json = json.dumps(req.sub_topics, ensure_ascii=False)
+                inf_obj.revision += 1
+                session.add(inf_obj)
+                session.commit()
+
         obsidian_sync_engine.export_record_to_markdown(record)
         return {"status": "UPDATED", "record_id": record.id, "title": record.title}
+
+
+# ==============================================================================
+# Visual Books & Normalized Infographic Endpoints (Section 9)
+# ==============================================================================
+
+class InfographicCreateRequest(BaseModel):
+    asset_ref: str
+    title: str
+    description: Optional[str] = None
+    primary_domain: str = "general"
+    sub_topics: Optional[List[str]] = None
+    tags: Optional[List[str]] = None
+    item_id: Optional[str] = None
+
+
+class InfographicUpdateRequest(BaseModel):
+    title: Optional[str] = None
+    description: Optional[str] = None
+    primary_domain: Optional[str] = None
+    sub_topics: Optional[List[str]] = None
+    tags: Optional[List[str]] = None
+    status: Optional[str] = None
+
+
+class BookCreateRequest(BaseModel):
+    title: str
+    domain: str = "general"
+    scope: Optional[dict] = None
+    status: str = "active"
+
+
+class ChapterCreateRequest(BaseModel):
+    title: str
+    parent_id: Optional[str] = None
+    goal: Optional[str] = None
+    sort_key: Optional[float] = None
+    coverage_status: str = "unassessed"
+    is_skeleton: bool = False
+
+
+class ChapterUpdateRequest(BaseModel):
+    title: Optional[str] = None
+    parent_id: Optional[str] = "__UNSET__"
+    goal: Optional[str] = None
+    sort_key: Optional[float] = None
+    coverage_status: Optional[str] = None
+
+
+class BookEntryCreateRequest(BaseModel):
+    chapter_id: str
+    infographic_id: str
+    sort_key: Optional[float] = None
+    is_primary_occurrence: Optional[bool] = None
+
+
+class BookEntryUpdateRequest(BaseModel):
+    chapter_id: Optional[str] = None
+    sort_key: Optional[float] = None
+    is_primary_occurrence: Optional[bool] = None
+
+
+class ReadingStateRequest(BaseModel):
+    last_chapter_id: Optional[str] = None
+    last_entry_id: Optional[str] = None
+    view_mode: str = "embedded"
+    user_id: str = "default_owner"
+
+
+class BookProposalRequest(BaseModel):
+    domain: str
+    title: Optional[str] = None
+    book_id: Optional[str] = None
+    infographic_ids: Optional[List[str]] = None
+
+
+class AssignInfographicProposalRequest(BaseModel):
+    infographic_id: str
+    target_chapter_id: Optional[str] = None
+
+
+class ChangeSetApproveRequest(BaseModel):
+    base_revision: Optional[int] = None
+    modified_operations: Optional[dict] = None
+
+
+class GapDecisionRequest(BaseModel):
+    decision: str  # "approved" | "rejected"
+    edited_title: Optional[str] = None
+    edited_rationale: Optional[str] = None
+    create_skeleton_chapter: bool = True
+
+
+class RollbackBookRequest(BaseModel):
+    target_revision: int
+
+
+@router.get("/infographics")
+def list_infographics(domain: Optional[str] = None, include_deleted: bool = False):
+    items = visual_books_engine.list_infographics(domain=domain, include_deleted=include_deleted)
+    return {"total": len(items), "infographics": items}
+
+
+@router.post("/infographics")
+def create_infographic(req: InfographicCreateRequest):
+    inf = visual_books_engine.create_infographic(
+        asset_ref=req.asset_ref,
+        title=req.title,
+        description=req.description,
+        primary_domain=req.primary_domain,
+        sub_topics=req.sub_topics,
+        tags=req.tags,
+        item_id=req.item_id,
+    )
+    return {"status": "CREATED", "infographic": inf}
+
+
+@router.get("/infographics/{infographic_id}")
+def get_infographic(infographic_id: str):
+    inf = visual_books_engine.get_infographic(infographic_id)
+    if not inf:
+        raise HTTPException(status_code=404, detail="אינפוגרפיקה לא נמצאה")
+    return inf
+
+
+@router.patch("/infographics/{infographic_id}")
+def patch_infographic(infographic_id: str, req: InfographicUpdateRequest):
+    try:
+        inf = visual_books_engine.update_infographic(
+            infographic_id=infographic_id,
+            title=req.title,
+            description=req.description,
+            primary_domain=req.primary_domain,
+            sub_topics=req.sub_topics,
+            tags=req.tags,
+            status=req.status,
+        )
+        return {"status": "UPDATED", "infographic": inf}
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
+@router.delete("/infographics/{infographic_id}")
+def delete_infographic(infographic_id: str):
+    try:
+        inf = visual_books_engine.update_infographic(
+            infographic_id=infographic_id,
+            status="deleted",
+        )
+        return {"status": "DELETED", "infographic": inf}
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
+@router.get("/books")
+def list_books(domain: Optional[str] = None):
+    books = visual_books_engine.list_books(domain=domain)
+    return {"total": len(books), "books": books}
+
+
+@router.post("/books")
+def create_book(req: BookCreateRequest):
+    book = visual_books_engine.create_book(
+        title=req.title,
+        domain=req.domain,
+        scope=req.scope,
+        status=req.status,
+    )
+    return {"status": "CREATED", "book": book}
+
+
+@router.get("/books/{book_id}/tree")
+def get_book_tree(book_id: str, user_id: str = "default_owner"):
+    try:
+        return visual_books_engine.get_book_tree(book_id=book_id, user_id=user_id)
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
+@router.post("/books/{book_id}/chapters")
+def create_book_chapter(book_id: str, req: ChapterCreateRequest):
+    try:
+        ch = visual_books_engine.create_chapter(
+            book_id=book_id,
+            title=req.title,
+            parent_id=req.parent_id,
+            goal=req.goal,
+            sort_key=req.sort_key,
+            coverage_status=req.coverage_status,
+            is_skeleton=req.is_skeleton,
+        )
+        return {"status": "CREATED", "chapter": ch}
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.patch("/chapters/{chapter_id}")
+def patch_chapter(chapter_id: str, req: ChapterUpdateRequest):
+    try:
+        ch = visual_books_engine.update_chapter(
+            chapter_id=chapter_id,
+            title=req.title,
+            parent_id=req.parent_id,
+            goal=req.goal,
+            sort_key=req.sort_key,
+            coverage_status=req.coverage_status,
+        )
+        return {"status": "UPDATED", "chapter": ch}
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.post("/books/{book_id}/entries")
+def create_book_entry(book_id: str, req: BookEntryCreateRequest):
+    try:
+        entry = visual_books_engine.add_book_entry(
+            book_id=book_id,
+            chapter_id=req.chapter_id,
+            infographic_id=req.infographic_id,
+            sort_key=req.sort_key,
+            is_primary_occurrence=req.is_primary_occurrence,
+        )
+        return {"status": "CREATED", "entry": entry}
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.patch("/books/{book_id}/entries/{entry_id}")
+def patch_book_entry(book_id: str, entry_id: str, req: BookEntryUpdateRequest):
+    try:
+        entry = visual_books_engine.update_book_entry(
+            book_id=book_id,
+            entry_id=entry_id,
+            chapter_id=req.chapter_id,
+            sort_key=req.sort_key,
+            is_primary_occurrence=req.is_primary_occurrence,
+        )
+        return {"status": "UPDATED", "entry": entry}
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.delete("/books/{book_id}/entries/{entry_id}")
+def remove_book_entry(book_id: str, entry_id: str):
+    try:
+        return visual_books_engine.delete_book_entry(book_id=book_id, entry_id=entry_id)
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
+@router.post("/books/{book_id}/reading-state")
+def update_reading_state(book_id: str, req: ReadingStateRequest):
+    state = visual_books_engine.save_reading_state(
+        book_id=book_id,
+        last_chapter_id=req.last_chapter_id,
+        last_entry_id=req.last_entry_id,
+        view_mode=req.view_mode,
+        user_id=req.user_id,
+    )
+    return {"status": "SAVED", "reading_state": state}
+
+
+@router.post("/book-proposals")
+def create_book_proposal(req: BookProposalRequest):
+    try:
+        cs = visual_books_engine.create_book_proposal(
+            domain=req.domain,
+            title=req.title,
+            book_id=req.book_id,
+            infographic_ids=req.infographic_ids,
+        )
+        return {"status": "PROPOSAL_CREATED", "changeset": cs}
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.post("/books/{book_id}/assign-infographic-proposal")
+def create_assign_infographic_proposal(book_id: str, req: AssignInfographicProposalRequest):
+    try:
+        cs = visual_books_engine.create_new_infographic_assignment_proposal(
+            book_id=book_id,
+            infographic_id=req.infographic_id,
+            target_chapter_id=req.target_chapter_id,
+        )
+        return {"status": "PROPOSAL_CREATED", "changeset": cs}
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.post("/books/{book_id}/gap-analysis")
+def run_book_gap_analysis(book_id: str):
+    try:
+        return visual_books_engine.run_gap_analysis(book_id=book_id)
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
+@router.post("/gaps/{gap_id}/decide")
+def decide_knowledge_gap(gap_id: str, req: GapDecisionRequest):
+    try:
+        gap = visual_books_engine.decide_knowledge_gap(
+            gap_id=gap_id,
+            decision=req.decision,
+            edited_title=req.edited_title,
+            edited_rationale=req.edited_rationale,
+            create_skeleton_chapter=req.create_skeleton_chapter,
+        )
+        return {"status": "DECIDED", "gap": gap}
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
+@router.get("/changesets/{changeset_id}")
+def get_changeset(changeset_id: str):
+    cs = visual_books_engine.get_changeset(changeset_id)
+    if not cs:
+        raise HTTPException(status_code=404, detail="ChangeSet לא נמצא")
+    return cs
+
+
+@router.post("/changesets/{changeset_id}/approve")
+def approve_changeset(changeset_id: str, req: Optional[ChangeSetApproveRequest] = None):
+    try:
+        res = visual_books_engine.approve_changeset(
+            changeset_id=changeset_id,
+            expected_base_revision=req.base_revision if req else None,
+            modified_operations=req.modified_operations if req else None,
+        )
+        return res
+    except RuntimeError as e:
+        if "STALE_REVISION" in str(e):
+            raise HTTPException(status_code=409, detail=str(e))
+        raise HTTPException(status_code=400, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.post("/changesets/{changeset_id}/reject")
+def reject_changeset(changeset_id: str):
+    try:
+        return visual_books_engine.reject_changeset(changeset_id=changeset_id)
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
+@router.post("/books/{book_id}/rollback")
+def rollback_book(book_id: str, req: RollbackBookRequest):
+    try:
+        return visual_books_engine.rollback_book_revision(
+            book_id=book_id,
+            target_revision=req.target_revision,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
 
 
 

@@ -51,6 +51,10 @@ def get_manifest():
         }
     }
 
+@app.get("/api/health")
+def health():
+    return {"service": "domain-content-manager"}
+
 @app.get("/", response_class=HTMLResponse)
 def root():
     template_path = Path(__file__).parent.parent / "templates" / "index.html"
@@ -64,3 +68,14 @@ def cook_pilot_app():
     if template_path.exists():
         return HTMLResponse(content=template_path.read_text(encoding="utf-8"))
     return HTMLResponse(content="<h1>Cook Pilot</h1>")
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run(
+        "app.api.main:app",
+        host=settings.HOST,
+        port=settings.PORT,
+        reload=True,
+    )

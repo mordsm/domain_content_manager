@@ -1,8 +1,9 @@
 import os
+from pathlib import Path
 import yaml
 from typing import Dict, Any, List
 
-DEFAULT_CONFIG_PATH = os.path.join("config", "domains.yaml")
+DEFAULT_CONFIG_PATH = str(Path(__file__).resolve().parents[2] / "config" / "domains.yaml")
 
 class DomainConfigManager:
     def __init__(self, config_path: str = DEFAULT_CONFIG_PATH):

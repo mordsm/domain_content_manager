@@ -842,6 +842,116 @@ def rollback_book(book_id: str, req: RollbackBookRequest):
         raise HTTPException(status_code=400, detail=str(e))
 
 
+class ExerciseDraftReviewRequest(BaseModel):
+    reviewer: str
+    approved: bool
+    approved_proposed_ids: List[int] = Field(default_factory=list)
+    anatomy_approved: bool = False
+    notes: str = ""
+
+
+@router.get("/skills")
+def list_dcm_skills():
+    from app.domain.exercise_intake import discover_registered_skills, detect_provider_capabilities
+
+    return {
+        "skills": discover_registered_skills(),
+        "providers": detect_provider_capabilities(),
+    }
+
+
+@router.post("/intake/infographic-to-exercise-player")
+async def intake_infographic_to_exercise_player(
+    file: Optional[UploadFile] = File(None),
+    routine_json: Optional[str] = Form(None),
+    routine_id: Optional[str] = Form(None),
+    title: Optional[str] = Form(None),
+    workspace_id: str = Form("default_ws"),
+    owner_id: str = Form("default_owner"),
+):
+    from app.domain.exercise_intake import exercise_intake_service
+
+    source_bytes: Optional[bytes] = None
+    source_filename: Optional[str] = None
+    if file and file.filename:
+        source_bytes = await file.read()
+        source_filename = file.filename
+
+    supplied_exercises = None
+    if routine_json and routine_json.strip():
+        try:
+            parsed = json.loads(routine_json)
+            if not isinstance(parsed, list):
+                raise ValueError("routine_json must be a JSON array")
+            supplied_exercises = parsed
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=f"invalid_routine_json: {exc}")
+
+    if not source_bytes and supplied_exercises is None:
+        raise HTTPException(status_code=400, detail="image_or_routine_json_required")
+
+    try:
+        manifest = exercise_intake_service.run_infographic_intake(
+            source_bytes=source_bytes,
+            source_filename=source_filename,
+            routine_id=routine_id,
+            title=title,
+            workspace_id=workspace_id,
+            owner_id=owner_id,
+            supplied_exercises=supplied_exercises,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return manifest
+
+
+@router.get("/intake/infographic-to-exercise-player/{draft_id}")
+def get_exercise_intake_draft(draft_id: str):
+    from app.domain.exercise_intake import exercise_intake_service
+
+    try:
+        manifest = exercise_intake_service.get_draft(draft_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    if not manifest:
+        raise HTTPException(status_code=404, detail="draft_not_found")
+    return manifest
+
+
+@router.post("/intake/infographic-to-exercise-player/{draft_id}/review")
+def review_exercise_intake_draft(draft_id: str, req: ExerciseDraftReviewRequest):
+    from app.domain.exercise_intake import exercise_intake_service
+
+    try:
+        return exercise_intake_service.review_draft(
+            draft_id,
+            reviewer=req.reviewer,
+            approved=req.approved,
+            approved_proposed_ids=req.approved_proposed_ids,
+            anatomy_approved=req.anatomy_approved,
+            notes=req.notes,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except KeyError:
+        raise HTTPException(status_code=404, detail="draft_not_found")
+
+
+@router.post("/intake/infographic-to-exercise-player/{draft_id}/publish")
+def publish_exercise_intake_draft(draft_id: str):
+    from app.domain.exercise_intake import exercise_intake_service
+
+    try:
+        return exercise_intake_service.publish_draft(draft_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except KeyError:
+        raise HTTPException(status_code=404, detail="draft_not_found")
+    except PermissionError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+
+
+
 
 
 

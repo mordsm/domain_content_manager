@@ -257,7 +257,7 @@ def _build_default_image_generator() -> Optional[Callable[[Dict[str, Any], Path]
     if not caps["image_gen_configured"] or caps["image_gen_provider"] != "openai":
         return None
 
-    model = os.getenv("DCM_IMAGE_GEN_MODEL", "gpt-image-1").strip() or "gpt-image-1"
+    model = os.getenv("DCM_IMAGE_GEN_MODEL", "gpt-image-2").strip() or "gpt-image-2"
 
     def _generate(exercise: Dict[str, Any], assets_dir: Path) -> List[Path]:
         pose_en = str(exercise.get("english") or exercise.get("title") or "yoga pose").strip()

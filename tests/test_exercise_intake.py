@@ -139,3 +139,49 @@ def test_intake_with_mocked_image_generator_validates_anatomy(tmp_path):
     missing_res = validate_anatomy_asset({}, tmp_path / "does_not_exist.png")
     assert missing_res["exists"] is False
     assert missing_res["anatomy_passed"] is False
+
+
+def test_publish_draft_syncs_to_isolated_llm_wiki_store(tmp_path):
+    svc = ExerciseIntakeService(drafts_dir=tmp_path / "drafts")
+    fake_wiki = tmp_path / "fake_llm_wiki"
+    (fake_wiki / "app" / "services").mkdir(parents=True)
+    real_mod = Path(__file__).resolve().parents[2] / "llm_wiki" / "app" / "services" / "exercise_routines.py"
+    (fake_wiki / "app" / "services" / "exercise_routines.py").write_text(
+        real_mod.read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+
+    manifest = svc.run_infographic_intake(
+        source_bytes=TINY_PNG,
+        source_filename="source.png",
+        routine_id="morning-flow",
+        title="זרימת בוקר",
+        supplied_exercises=[
+            {
+                "id": 1,
+                "title": "תנוחת הילד",
+                "english": "Child's pose",
+                "instructions": "נשום עמוק.",
+                "seconds": 30,
+                "source": "visible",
+                "images": [TINY_PNG_DATA_URL],
+            },
+            {
+                "id": 2,
+                "title": "חצי כפיפה",
+                "english": "Half lift",
+                "instructions": "גב ישר.",
+                "seconds": 30,
+                "source": "proposed",
+                "images": [],
+            },
+        ],
+    )
+    svc.review_draft(manifest["draft_id"], reviewer="moshe", approved=True, approved_proposed_ids=[2])
+    published = svc.publish_draft(manifest["draft_id"], sync_to_wiki=True, llm_wiki_root=fake_wiki)
+    assert published["published"] is True
+    assert published["wiki_sync"]["synced"] is True
+    assert published["wiki_sync"]["routine_id"] == "morning-flow"
+    assert published["wiki_sync"]["published"] is True
+    assert (fake_wiki / "wiki" / "personal" / "exercises" / "routines" / "morning-flow" / "routine.json").exists()
+    assert (fake_wiki / "raw" / "personal" / "exercises" / "morning-flow" / "routine.source.json").exists()

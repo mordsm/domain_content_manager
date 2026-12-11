@@ -938,11 +938,11 @@ def review_exercise_intake_draft(draft_id: str, req: ExerciseDraftReviewRequest)
 
 
 @router.post("/intake/infographic-to-exercise-player/{draft_id}/publish")
-def publish_exercise_intake_draft(draft_id: str):
+def publish_exercise_intake_draft(draft_id: str, sync_to_wiki: bool = False):
     from app.domain.exercise_intake import exercise_intake_service
 
     try:
-        return exercise_intake_service.publish_draft(draft_id)
+        return exercise_intake_service.publish_draft(draft_id, sync_to_wiki=sync_to_wiki)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     except KeyError:

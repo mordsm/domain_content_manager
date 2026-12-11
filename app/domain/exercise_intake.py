@@ -15,6 +15,8 @@ import hashlib
 import json
 import os
 import re
+import sys
+import urllib.request
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -190,6 +192,145 @@ def validate_anatomy_asset(
     }
 
 
+def _openai_post_json(path: str, payload: Dict[str, Any], timeout: float = 45.0) -> Dict[str, Any]:
+    api_key = os.getenv("OPENAI_API_KEY", "").strip()
+    if not api_key:
+        raise RuntimeError("OPENAI_API_KEY_not_configured")
+    req = urllib.request.Request(
+        f"https://api.openai.com/v1/{path.lstrip('/')}",
+        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def _build_default_vision_extractor() -> Optional[Callable[[bytes, str], List[Dict[str, Any]]]]:
+    caps = detect_provider_capabilities()
+    if not caps["vision_configured"] or caps["vision_provider"] != "openai":
+        return None
+
+    model = os.getenv("DCM_VISION_MODEL", "gpt-4o-mini").strip() or "gpt-4o-mini"
+
+    def _extract(source_bytes: bytes, source_filename: str) -> List[Dict[str, Any]]:
+        ext = (_detect_image_ext(source_bytes) or ".png").lstrip(".")
+        mime = "jpeg" if ext == "jpg" else ext
+        data_url = f"data:image/{mime};base64," + base64.b64encode(source_bytes).decode("ascii")
+        prompt = (
+            "Inspect this exercise infographic image carefully. Return ONLY a JSON object "
+            '{"exercises": [{"id": int, "title": "Hebrew title", "english": "English pose label", '
+            '"instructions": "Hebrew setup, movement, breathing, common mistakes, safe modification", '
+            '"seconds": 30, "source": "visible" or "proposed"}]}. '
+            "Mark any cropped/missing/ambiguous cells explicitly as source='proposed'. Never invent visible content."
+        )
+        res = _openai_post_json(
+            "chat/completions",
+            {
+                "model": model,
+                "response_format": {"type": "json_object"},
+                "messages": [
+                    {
+                        "role": "user",
+                        "content": [
+                            {"type": "text", "text": prompt},
+                            {"type": "image_url", "image_url": {"url": data_url}},
+                        ],
+                    }
+                ],
+                "max_tokens": 4000,
+            },
+        )
+        content = res["choices"][0]["message"]["content"]
+        parsed = json.loads(content)
+        items = parsed.get("exercises") if isinstance(parsed, dict) else parsed
+        return items if isinstance(items, list) else []
+
+    return _extract
+
+
+def _build_default_image_generator() -> Optional[Callable[[Dict[str, Any], Path], List[Path]]]:
+    caps = detect_provider_capabilities()
+    if not caps["image_gen_configured"] or caps["image_gen_provider"] != "openai":
+        return None
+
+    model = os.getenv("DCM_IMAGE_GEN_MODEL", "gpt-image-1").strip() or "gpt-image-1"
+
+    def _generate(exercise: Dict[str, Any], assets_dir: Path) -> List[Path]:
+        pose_en = str(exercise.get("english") or exercise.get("title") or "yoga pose").strip()
+        ex_id = exercise.get("id", "pose")
+        prompt = (
+            f"Clean realistic studio illustration of one athletic yoga instructor in sage-green top and charcoal leggings "
+            f"performing '{pose_en}' on a teal yoga mat, bright neutral off-white background, full body visible with margin, "
+            f"exact human anatomy, no text, no arrows, no watermarks."
+        )
+        res = _openai_post_json(
+            "images/generations",
+            {"model": model, "prompt": prompt, "size": "1024x1024", "n": 1},
+            timeout=90.0,
+        )
+        entry = (res.get("data") or [{}])[0]
+        b64 = entry.get("b64_json")
+        if not b64:
+            return []
+        raw = base64.b64decode(b64)
+        ext = _detect_image_ext(raw) or ".png"
+        out = assets_dir / f"gen_{ex_id}{ext}"
+        out.write_bytes(raw)
+        return [out]
+
+    return _generate
+
+
+def _build_default_anatomy_validator() -> Optional[Callable[[Dict[str, Any], Path], Dict[str, Any]]]:
+    caps = detect_provider_capabilities()
+    if not caps["vision_configured"] or caps["vision_provider"] != "openai":
+        return None
+
+    model = os.getenv("DCM_VISION_MODEL", "gpt-4o-mini").strip() or "gpt-4o-mini"
+
+    def _validate(exercise: Dict[str, Any], asset_file: Path) -> Dict[str, Any]:
+        raw = asset_file.read_bytes()
+        ext = (_detect_image_ext(raw) or ".png").lstrip(".")
+        mime = "jpeg" if ext == "jpg" else ext
+        data_url = f"data:image/{mime};base64," + base64.b64encode(raw).decode("ascii")
+        pose_en = str(exercise.get("english") or exercise.get("title") or "").strip()
+        res = _openai_post_json(
+            "chat/completions",
+            {
+                "model": model,
+                "response_format": {"type": "json_object"},
+                "messages": [
+                    {
+                        "role": "user",
+                        "content": [
+                            {
+                                "type": "text",
+                                "text": (
+                                    f"Inspect this exercise illustration for '{pose_en}'. Check anatomy (exact 2 arms, "
+                                    f"2 legs, natural joints, single person, no cropped head/limbs) and pose fidelity. "
+                                    f'Return JSON: {{"passed": true|false, "issues": [string]}}.'
+                                ),
+                            },
+                            {"type": "image_url", "image_url": {"url": data_url}},
+                        ],
+                    }
+                ],
+                "max_tokens": 300,
+            },
+        )
+        parsed = json.loads(res["choices"][0]["message"]["content"])
+        return {
+            "passed": bool(parsed.get("passed", False)),
+            "issues": list(parsed.get("issues") or []),
+        }
+
+    return _validate
+
+
 class ExerciseIntakeService:
     def __init__(self, drafts_dir: Optional[Path] = None, base_dir: Optional[Path] = None):
         self.base_dir = base_dir or settings.BASE_DIR
@@ -253,6 +394,14 @@ class ExerciseIntakeService:
             safe_source_name = f"source{ext}"
             (draft_dir / safe_source_name).write_bytes(source_bytes)
             source_rel_path = safe_source_name
+
+        # Resolve configured real providers if callers did not inject custom callables
+        if vision_extractor is None and supplied_exercises is None:
+            vision_extractor = _build_default_vision_extractor()
+        if image_generator is None:
+            image_generator = _build_default_image_generator()
+        if anatomy_validator is None and image_generator is not None:
+            anatomy_validator = _build_default_anatomy_validator()
 
         # Step 1: Obtain raw exercise items (supplied prototype or vision provider)
         raw_items: List[Dict[str, Any]] = []
@@ -454,7 +603,7 @@ class ExerciseIntakeService:
         )
         return manifest
 
-    def publish_draft(self, draft_id: str) -> Dict[str, Any]:
+    def publish_draft(self, draft_id: str, *, sync_to_wiki: bool = False, llm_wiki_root: Optional[Path] = None) -> Dict[str, Any]:
         manifest = self.get_draft(draft_id)
         if not manifest:
             raise KeyError("draft_not_found")
@@ -484,11 +633,100 @@ class ExerciseIntakeService:
         manifest["published"] = True
         manifest["published_at"] = _utc_now()
         manifest["updated_at"] = _utc_now()
+
+        if sync_to_wiki:
+            manifest["wiki_sync"] = self._export_draft_to_llm_wiki(
+                draft_dir, manifest, llm_wiki_root=llm_wiki_root
+            )
+
         (draft_dir / "manifest.json").write_text(
             json.dumps(manifest, ensure_ascii=False, indent=2),
             encoding="utf-8",
         )
         return manifest
+
+    def _export_draft_to_llm_wiki(
+        self,
+        draft_dir: Path,
+        manifest: Dict[str, Any],
+        *,
+        llm_wiki_root: Optional[Path] = None,
+    ) -> Dict[str, Any]:
+        wiki_root = (
+            llm_wiki_root
+            or (Path(os.getenv("LLM_WIKI_ROOT", "").strip()) if os.getenv("LLM_WIKI_ROOT", "").strip() else None)
+            or (self.base_dir.parent / "llm_wiki")
+        )
+        if not wiki_root.exists():
+            return {"synced": False, "error": "llm_wiki_root_not_found"}
+
+        # Materialize local asset files into data URLs inside a temporary export JSON so LLM-Wiki
+        # can store deduplicated binary media files without duplicating knowledge across DBs.
+        routine_items = json.loads((draft_dir / "routine.json").read_text(encoding="utf-8"))
+        export_items = []
+        for item in routine_items:
+            copied = dict(item)
+            encoded_imgs = []
+            for img in item.get("images") or []:
+                if isinstance(img, str) and img.startswith("assets/"):
+                    asset_path = (draft_dir / img).resolve()
+                    if asset_path.exists() and str(asset_path).startswith(str(draft_dir.resolve())):
+                        raw = asset_path.read_bytes()
+                        ext = (_detect_image_ext(raw) or ".png").lstrip(".")
+                        mime = "jpeg" if ext == "jpg" else ext
+                        encoded_imgs.append(
+                            f"data:image/{mime};base64," + base64.b64encode(raw).decode("ascii")
+                        )
+                elif isinstance(img, str) and img.startswith("data:image/"):
+                    encoded_imgs.append(img)
+            copied["images"] = encoded_imgs
+            export_items.append(copied)
+
+        export_json = draft_dir / "wiki_export.json"
+        export_json.write_text(json.dumps(export_items, ensure_ascii=False, indent=2), encoding="utf-8")
+        src_media = draft_dir / manifest["source_file"] if manifest.get("source_file") else None
+
+        import importlib.util
+
+        mod_path = wiki_root / "app" / "services" / "exercise_routines.py"
+        if not mod_path.exists():
+            return {"synced": False, "error": "exercise_routines_module_not_found"}
+        spec = importlib.util.spec_from_file_location("llm_wiki_exercise_routines", str(mod_path))
+        if spec is None or spec.loader is None:
+            return {"synced": False, "error": "module_load_failed"}
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        store = mod.ExerciseRoutineStore(wiki_root)
+
+        asset_origin = (
+            "realistic_generated"
+            if manifest.get("image_generation_succeeded")
+            else "source_crop_fallback"
+        )
+        doc = store.import_routine_draft(
+            routine_id=manifest["routine_id"],
+            raw_routine_path=export_json,
+            source_media_path=src_media if (src_media and src_media.exists()) else None,
+            title=manifest.get("title") or manifest["routine_id"],
+            version="1.0.0",
+            asset_origin=asset_origin,
+            imported_from=f"dcm:{manifest['draft_id']}",
+        )
+        review = manifest.get("review") or {}
+        store.review_routine(
+            manifest["routine_id"],
+            reviewer=review.get("reviewer") or "dcm_reviewer",
+            approved=True,
+            approved_proposed_ids=review.get("approved_proposed_ids") or [],
+            notes=review.get("notes") or "Approved via DCM intake pipeline",
+        )
+        published_doc = store.publish_routine(manifest["routine_id"])
+        return {
+            "synced": True,
+            "routine_id": published_doc["routine_id"],
+            "published": bool(published_doc.get("published")),
+            "total_steps": published_doc.get("total_steps"),
+        }
 
 
 exercise_intake_service = ExerciseIntakeService()

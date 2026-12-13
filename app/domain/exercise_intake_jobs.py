@@ -161,7 +161,7 @@ def _extract_exercises_vision(
         '      "english": "English exercise name",\n'
         '      "canonical_key": "short-ascii-pose-key",\n'
         '      "instructions": "הנחיה ברורה בעברית: עמדת מוצא, תנועה, נשימה, טעויות נפוצות והתאמה בטוחה.",\n'
-        '      "seconds": 30,\n'
+        '      "seconds": 40,\n'
         '      "source": "visible",\n'
         '      "strenuous": false,\n'
         '      "frame1_en": "Detailed English visual description of the START position",\n'
@@ -464,7 +464,7 @@ def run_autonomous_dcm_infographic_intake(
                     "title": str(ex.get("title") or f"תרגיל {ex['id']}").strip(),
                     "english": str(ex.get("english") or "").strip(),
                     "instructions": str(ex.get("instructions") or "").strip(),
-                    "seconds": max(5, min(600, int(ex.get("seconds") or 30))),
+                    "seconds": max(5, min(600, int(ex.get("seconds") or 40))),
                     "source": "proposed" if str(ex.get("source") or "").lower() == "proposed" else "visible",
                     "strenuous": bool(ex.get("strenuous", False)),
                     "side": str(ex.get("side") or "neutral"),

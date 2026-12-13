@@ -905,6 +905,54 @@ async def intake_infographic_to_exercise_player(
     return manifest
 
 
+@router.post("/intake/infographic-to-exercise-player/autonomous")
+async def start_autonomous_exercise_infographic_intake(
+    file: UploadFile = File(...),
+    title: Optional[str] = Form(None),
+    routine_id: Optional[str] = Form(None),
+    generate_gifs: bool = Form(True),
+    sync_draft_to_wiki: bool = Form(True),
+):
+    from app.domain.exercise_intake import _detect_image_ext
+    from app.domain.exercise_intake_jobs import dcm_infographic_job_manager, load_dcm_openai_api_key
+
+    raw = await file.read()
+    if not raw or len(raw) > 20_000_000:
+        raise HTTPException(status_code=400, detail="invalid_or_too_large_image")
+    if _detect_image_ext(raw) is None:
+        raise HTTPException(status_code=400, detail="unsupported_image_format")
+    if not load_dcm_openai_api_key():
+        raise HTTPException(status_code=503, detail="OPENAI_API_KEY_not_configured")
+
+    return dcm_infographic_job_manager.start_job(
+        source_bytes=raw,
+        source_filename=file.filename or "infographic.jpg",
+        preferred_title=(title or "").strip() or None,
+        preferred_slug=(routine_id or "").strip() or None,
+        generate_gifs=bool(generate_gifs),
+        sync_draft_to_wiki=bool(sync_draft_to_wiki),
+        record_in_dcm_db=True,
+    )
+
+
+@router.get("/intake/infographic-to-exercise-player/jobs")
+def list_exercise_infographic_jobs():
+    from app.domain.exercise_intake_jobs import dcm_infographic_job_manager
+
+    jobs = dcm_infographic_job_manager.list_jobs()
+    return {"count": len(jobs), "jobs": jobs}
+
+
+@router.get("/intake/infographic-to-exercise-player/jobs/{job_id}")
+def get_exercise_infographic_job(job_id: str):
+    from app.domain.exercise_intake_jobs import dcm_infographic_job_manager
+
+    job = dcm_infographic_job_manager.get_job(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="job_not_found")
+    return job
+
+
 @router.get("/intake/infographic-to-exercise-player/{draft_id}")
 def get_exercise_intake_draft(draft_id: str):
     from app.domain.exercise_intake import exercise_intake_service

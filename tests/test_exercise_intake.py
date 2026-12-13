@@ -185,3 +185,82 @@ def test_publish_draft_syncs_to_isolated_llm_wiki_store(tmp_path):
     assert published["wiki_sync"]["published"] is True
     assert (fake_wiki / "wiki" / "personal" / "exercises" / "routines" / "morning-flow" / "routine.json").exists()
     assert (fake_wiki / "raw" / "personal" / "exercises" / "morning-flow" / "routine.source.json").exists()
+
+
+def test_autonomous_dcm_infographic_intake_and_job_listing(tmp_path):
+    from app.domain.exercise_intake_jobs import (
+        DCMInfographicJobManager,
+        run_autonomous_dcm_infographic_intake,
+    )
+
+    svc = ExerciseIntakeService(drafts_dir=tmp_path / "drafts")
+    fake_wiki = tmp_path / "fake_llm_wiki"
+    (fake_wiki / "app" / "services").mkdir(parents=True)
+    real_mod = Path(__file__).resolve().parents[2] / "llm_wiki" / "app" / "services" / "exercise_routines.py"
+    (fake_wiki / "app" / "services" / "exercise_routines.py").write_text(
+        real_mod.read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+
+    def fake_vision(src_bytes, **kwargs):
+        return {
+            "routine_slug": "dcm-auto-routine",
+            "title_he": "שגרה אוטומטית מ-DCM",
+            "exercises": [
+                {
+                    "id": 1,
+                    "title": "סקוואט",
+                    "english": "Squat",
+                    "canonical_key": "squat",
+                    "instructions": "עמדת מוצא: רגליים ברוחב כתפיים.",
+                    "seconds": 30,
+                    "source": "visible",
+                },
+                {
+                    "id": 2,
+                    "title": "סקוואט סט שני",
+                    "english": "Squat",
+                    "canonical_key": "squat",
+                    "instructions": "סט שני מבוקר.",
+                    "seconds": 30,
+                    "source": "visible",
+                },
+            ],
+        }
+
+    gif_calls = []
+
+    def fake_gif(ex, dest: Path):
+        gif_calls.append(ex["canonical_key"])
+        dest.write_bytes(b"GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff!\xf9\x04\x01\x00\x00\x00\x00,\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02D\x01\x00;")
+        return {"split_mode": "left_right", "format": "gif"}
+
+    events = []
+    res = run_autonomous_dcm_infographic_intake(
+        source_bytes=TINY_PNG,
+        source_filename="workout.png",
+        generate_gifs=True,
+        sync_draft_to_wiki=True,
+        record_in_dcm_db=False,
+        intake_service=svc,
+        llm_wiki_root=fake_wiki,
+        progress_callback=events.append,
+        vision_fn=fake_vision,
+        gif_fn=fake_gif,
+    )
+    assert res["routine_id"] == "dcm-auto-routine"
+    assert res["status"] == "draft" and res["published"] is False
+    assert res["total_steps"] == 2
+    assert res["generated_gifs"] == 1
+    assert len(gif_calls) == 1
+    assert res["wiki_sync"]["synced"] is True
+    assert res["wiki_sync"]["published"] is False
+    assert events[-1]["stage"] == "done" and events[-1]["progress_pct"] == 100
+    assert (fake_wiki / "wiki" / "personal" / "exercises" / "routines" / "dcm-auto-routine" / "routine.json").exists()
+
+    mgr = DCMInfographicJobManager()
+    assert mgr.list_jobs() == []
+    # Verify DCM template exposes the new autonomous exercise infographic intake modal
+    tpl = (Path(__file__).resolve().parents[1] / "app" / "templates" / "index.html").read_text(encoding="utf-8")
+    assert "dcmExerciseIntakeDialog" in tpl
+    assert "/api/v1/intake/infographic-to-exercise-player/autonomous" in tpl

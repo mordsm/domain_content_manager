@@ -9,7 +9,7 @@ if env_path.exists():
             line = line.strip()
             if line and not line.startswith("#") and "=" in line:
                 key, value = line.split("=", 1)
-                os.environ[key.strip()] = value.strip().strip("'").strip('"')
+                os.environ.setdefault(key.strip(), value.strip().strip("'").strip('"'))
 
 class Settings:
     PROJECT_NAME: str = "Domain Content Manager"
@@ -21,6 +21,23 @@ class Settings:
     DEFAULT_OWNER: str = os.getenv("DEFAULT_OWNER", "default_owner")
     HOST: str = os.getenv("HOST", "0.0.0.0")
     PORT: int = int(os.getenv("PORT", "8070"))
+    LOGIN_DAYS: int = int(os.getenv("DCM_LOGIN_DAYS", "60"))
+    PUBLIC_ORIGIN: str = os.getenv("DCM_PUBLIC_ORIGIN", "https://domain-content-manager.chef-mind.workers.dev").rstrip("/")
+
+    @property
+    def ALLOWED_ORIGINS(self) -> list[str]:
+        origins = [
+            f"http://127.0.0.1:{self.PORT}",
+            f"http://localhost:{self.PORT}",
+        ]
+        if self.PUBLIC_ORIGIN:
+            origins.append(self.PUBLIC_ORIGIN)
+        extra = os.getenv("DCM_ALLOWED_ORIGINS", "")
+        for raw in extra.split(","):
+            cleaned = raw.strip().rstrip("/")
+            if cleaned and cleaned not in origins:
+                origins.append(cleaned)
+        return origins
 
     def __init__(self):
         self.DATA_DIR.mkdir(parents=True, exist_ok=True)

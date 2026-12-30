@@ -69,6 +69,22 @@ def _extract_image_urls_from_record(record: ContentRecord) -> List[str]:
         u_lower = u.lower().split("?")[0]
         if any(u_lower.endswith(ext) for ext in TEXT_FILE_EXTENSIONS):
             continue
+
+        # If PDF file, resolve all page images (so user can flip through all pages)
+        if u_lower.endswith(".pdf"):
+            pdf_filename = u.split("/")[-1]
+            pdf_disk_path = settings.DATA_DIR / "uploads" / pdf_filename
+            if pdf_disk_path.exists():
+                from app.services.pdf_service import extract_pdf_all_page_images
+
+                page_paths = extract_pdf_all_page_images(pdf_disk_path)
+                if page_paths:
+                    for p in page_paths:
+                        p_url = f"/data/uploads/{p.name}"
+                        if p_url not in image_urls:
+                            image_urls.append(p_url)
+                    continue
+
         if (
             u.startswith("/data/uploads/")
             or any(u_lower.endswith(ext) for ext in IMAGE_EXTENSIONS)

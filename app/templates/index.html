@@ -2,19 +2,45 @@
 <html lang="he" dir="rtl">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Domain Content Manager | מנהל תוכן רב-תחומי</title>
+    <meta name="theme-color" content="#041836">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="DCM">
     <link rel="manifest" href="/manifest.json">
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+    <link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png">
+    <link rel="icon" href="/favicon.ico" sizes="any">
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+    <meta property="og:title" content="Domain Content Manager | מנהל תוכן רב-תחומי">
+    <meta property="og:image" content="https://domain-content-manager.chef-mind.workers.dev/icon-512.png">
     <style>
+        :root {
+            --target-size: 24px;
+            --mobile-nav-height: 68px;
+        }
+        @media (pointer: coarse) {
+            :root { --target-size: 44px; }
+        }
         * { box-sizing: border-box; }
+        html {
+            scroll-padding-top: calc(4.5rem + env(safe-area-inset-top, 0px));
+            scroll-padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
+        }
         body {
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
             margin: 0;
             padding: 0 0 120px;
             background: #090d16;
             color: #f8fafc;
-            min-height: 100vh;
+            min-height: 100dvh;
+            overflow-wrap: break-word;
         }
+        h1, h2, h3, .card-title { text-wrap: balance; }
+        p, li { text-wrap: pretty; }
+        img, video { max-inline-size: 100%; }
+        :where(a, code) { overflow-wrap: anywhere; }
         .navbar {
             background: #0f172a;
             border-bottom: 1px solid #1e293b;
@@ -301,8 +327,9 @@
         }
 
         #recordsContainer {
+            container: records / inline-size;
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
             gap: 1.25rem;
         }
         .record-card.voice-current {
@@ -630,24 +657,439 @@
         @media (max-width: 640px) {
             .cook-grid, .cook-action-row { grid-template-columns: 1fr; }
         }
+
+        /* ==================== DEDICATED PHONE-TAILORED VIEW (<= 900px) ==================== */
+        .mobile-only { display: none; }
+        .gallery-search-bar {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+        .gallery-search-bar input {
+            flex: 1;
+            min-width: 0;
+            min-block-size: var(--target-size);
+            background: #020617;
+            border: 1px solid #334155;
+            color: #f8fafc;
+            padding: 10px 14px;
+            border-radius: 12px;
+            font-size: 0.96rem;
+        }
+        .gallery-search-bar input:focus {
+            outline: 2px solid #38bdf8;
+            border-color: #38bdf8;
+        }
+        .gallery-search-clear {
+            min-block-size: var(--target-size);
+            min-inline-size: var(--target-size);
+            background: #1e293b;
+            border: 1px solid #334155;
+            color: #cbd5e1;
+            border-radius: 10px;
+            padding: 0 12px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        #mobileBottomNav {
+            display: none;
+        }
+
+        @media (max-width: 900px) {
+            .mobile-only { display: flex; }
+            .desktop-only { display: none !important; }
+
+            body {
+                padding: 0 0 calc(var(--mobile-nav-height) + 18px + env(safe-area-inset-bottom, 0px));
+            }
+
+            /* Compact sticky mobile top bar with safe-area support */
+            .navbar {
+                padding: max(0.6rem, env(safe-area-inset-top, 0px)) max(0.9rem, env(safe-area-inset-right, 0px)) 0.6rem max(0.9rem, env(safe-area-inset-left, 0px));
+                background: rgba(15, 23, 42, 0.96);
+                backdrop-filter: blur(12px);
+                gap: 8px;
+            }
+            .brand {
+                font-size: 1.05rem;
+                gap: 8px;
+            }
+            .brand-icon {
+                width: 34px;
+                height: 34px;
+                border-radius: 9px;
+                overflow: hidden;
+                padding: 0;
+            }
+            .brand-icon img {
+                width: 100%;
+                height: 100%;
+                object-fit: cover;
+                display: block;
+            }
+            .nav-links {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+            }
+            .nav-links a {
+                display: none;
+            }
+
+            /* Display ALWAYS comes before Capture on phone */
+            .container {
+                display: flex;
+                flex-direction: column;
+                padding: 0.75rem max(0.7rem, env(safe-area-inset-right, 0px)) 1rem max(0.7rem, env(safe-area-inset-left, 0px));
+                gap: 0.85rem;
+            }
+            #mainWorkspacePanel {
+                order: 1;
+                padding: 0.9rem 0.75rem;
+                border-radius: 16px;
+                border-color: #1e293b;
+                background: #0b1220;
+            }
+            #captureAsidePanel {
+                order: 2;
+                padding: 1rem 0.85rem;
+                border-radius: 16px;
+            }
+
+            /* Dedicated screen switching on mobile: start on content display, capture on its own tab */
+            body[data-mobile-tab="browse"] #captureAsidePanel,
+            body[data-mobile-tab="books"] #captureAsidePanel,
+            body[data-mobile-tab="approvals"] #captureAsidePanel {
+                display: none !important;
+            }
+            body[data-mobile-tab="capture"] #mainWorkspacePanel {
+                display: none !important;
+            }
+            body[data-mobile-tab="capture"] #captureAsidePanel {
+                display: block !important;
+            }
+
+            /* Clean mobile gallery header & sticky snap domain chips */
+            #mainHeaderBar {
+                margin-bottom: 0.7rem !important;
+                padding-bottom: 0.55rem !important;
+            }
+            #primaryViewSwitcher {
+                display: none !important;
+            }
+            .domain-tabs {
+                gap: 8px;
+                padding: 2px 0 0.75rem;
+                margin-bottom: 0.85rem;
+                scroll-snap-type: x proximity;
+                -webkit-overflow-scrolling: touch;
+            }
+            .domain-tabs .tab-btn {
+                min-block-size: 44px;
+                padding: 8px 15px;
+                font-size: 0.92rem;
+                scroll-snap-align: start;
+                flex-shrink: 0;
+            }
+            #subTopicFilterContainer {
+                padding: 10px 12px !important;
+                margin-bottom: 0.9rem !important;
+            }
+            #subTopicFilterButtons {
+                flex-wrap: nowrap !important;
+                overflow-x: auto;
+                padding-bottom: 4px;
+                -webkit-overflow-scrolling: touch;
+            }
+            #subTopicFilterButtons button {
+                min-block-size: 40px;
+                flex-shrink: 0;
+                white-space: nowrap;
+            }
+
+            /* Hide idle desktop Cook Pilot placeholder on phone so content cards show immediately */
+            #cookPilotCockpit:not(.cook-active-mobile) {
+                display: none;
+            }
+
+            /* Phone-tailored card feed */
+            #recordsContainer {
+                grid-template-columns: 1fr;
+                gap: 0.95rem;
+            }
+            .record-card {
+                padding: 0.95rem;
+                border-radius: 16px;
+                background: linear-gradient(180deg, #162238 0%, #111b2e 100%);
+                border: 1px solid #26354d;
+            }
+            .record-card:hover {
+                transform: none;
+            }
+            .cover-image-box {
+                height: auto;
+                aspect-ratio: 16 / 10;
+                border-radius: 12px;
+                margin-bottom: 10px;
+            }
+            .card-title {
+                font-size: clamp(1.04rem, 0.95rem + 0.9vw, 1.2rem);
+                line-height: 1.35;
+            }
+            .btn, .btn-detail, button, select, input.form-control {
+                min-block-size: 44px;
+            }
+            .btn-detail {
+                padding: 9px 14px;
+                font-size: 0.9rem;
+                border-radius: 10px;
+            }
+
+            /* Mobile Visual Books Reader: fluid single column instead of 816px desktop sheet */
+            #bookThreeColGrid {
+                grid-template-columns: 1fr !important;
+                gap: 12px !important;
+            }
+            #bookThreeColGrid > div:first-child {
+                position: static !important;
+                max-height: 36dvh !important;
+            }
+            .book-letter-page {
+                min-width: 0 !important;
+                min-height: auto !important;
+                padding: 12px !important;
+                border-radius: 14px;
+            }
+            .book-letter-page-img {
+                min-height: 220px !important;
+                max-height: 60dvh !important;
+            }
+            #visualBookSelect {
+                width: 100% !important;
+                min-width: 0 !important;
+            }
+
+            /* Mobile modals & fullscreen media stage use dynamic viewport height */
+            .modal-overlay {
+                padding: 0;
+                align-items: flex-end;
+            }
+            .modal-card {
+                max-width: 100%;
+                max-height: 92dvh;
+                border-radius: 20px 20px 0 0;
+                padding: 1.25rem 1rem calc(1.5rem + env(safe-area-inset-bottom, 0px));
+            }
+            #mediaStage {
+                height: 100dvh;
+            }
+            #mediaStageFrame img,
+            #mediaStageFrame video {
+                max-height: calc(100dvh - 120px);
+            }
+            #textFileLeftPopup {
+                top: 0;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                width: 100vw;
+                height: 100dvh;
+                border-radius: 0;
+            }
+
+            /* Hide bulky desktop voice strip on phones (replaced by bottom bar IR Voice tab) */
+            #siteVoice {
+                display: none !important;
+            }
+
+            /* App-style Fixed Bottom Navigation Bar */
+            #mobileBottomNav {
+                position: fixed;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                z-index: 4400;
+                display: grid;
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+                gap: 4px;
+                background: rgba(9, 13, 22, 0.96);
+                backdrop-filter: blur(14px);
+                border-top: 1px solid #1e293b;
+                padding: 6px max(8px, env(safe-area-inset-right, 0px)) max(8px, env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
+                box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.5);
+            }
+            .mobile-nav-btn {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: 2px;
+                min-block-size: 50px;
+                padding: 6px 4px;
+                border: 1px solid transparent;
+                border-radius: 12px;
+                background: transparent;
+                color: #94a3b8;
+                font-size: 0.78rem;
+                font-weight: 700;
+                cursor: pointer;
+                transition: background 0.15s, color 0.15s, border-color 0.15s;
+            }
+            .mobile-nav-btn .m-ico {
+                font-size: 1.25rem;
+                line-height: 1;
+            }
+            .mobile-nav-btn.active {
+                background: rgba(2, 132, 199, 0.22);
+                border-color: rgba(56, 189, 248, 0.45);
+                color: #7dd3fc;
+            }
+            .mobile-nav-btn.capture-accent {
+                color: #6ee7b7;
+            }
+            .mobile-nav-btn.capture-accent.active {
+                background: rgba(16, 185, 129, 0.22);
+                border-color: rgba(52, 211, 153, 0.5);
+                color: #a7f3d0;
+            }
+            .mobile-capture-header {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                margin-bottom: 12px;
+                padding-bottom: 10px;
+                border-bottom: 1px solid #1e293b;
+            }
+            .mobile-secondary-tools {
+                margin-top: 12px;
+                padding-top: 10px;
+                border-top: 1px solid #1e293b;
+                display: flex;
+                gap: 8px;
+                flex-wrap: wrap;
+            }
+        }
     </style>
 </head>
-<body>
+<body data-mobile-tab="browse">
     <nav class="navbar">
         <div class="brand">
-            <div class="brand-icon">🎙️</div>
+            <div class="brand-icon"><img src="/icon-192.png" alt="DCM" style="width:100%;height:100%;object-fit:cover;border-radius:9px;"></div>
             <div>Domain Content Manager</div>
         </div>
         <div class="nav-links">
             <a href="/vault/" target="_blank">📂 Obsidian Vault</a>
             <a href="/docs" target="_blank">⚡ Swagger API Docs</a>
+            <button type="button" id="dcmLogoutBtn" onclick="logoutDcm()" style="display:none; background:rgba(239,68,68,0.16); color:#fca5a5; border:1px solid rgba(239,68,68,0.4); border-radius:8px; padding:6px 12px; cursor:pointer; font-weight:600;">🚪 התנתק</button>
         </div>
     </nav>
 
+    <dialog id="dcmAuthDialog" aria-labelledby="dcmAuthTitle" style="background:#0f172a; color:#e2e8f0; border:1px solid #334155; border-radius:16px; padding:24px; max-width:420px; width:92vw; box-shadow:0 24px 60px rgba(0,0,0,0.65);">
+        <form id="dcmAuthForm" onsubmit="submitDcmLogin(event)" style="display:flex; flex-direction:column; gap:14px;">
+            <h2 id="dcmAuthTitle" style="margin:0; font-size:1.2rem; color:#38bdf8;">🔐 כניסה למנהל התוכן (DCM)</h2>
+            <p style="margin:0; font-size:0.9rem; color:#cbd5e1; line-height:1.5;">הגישה לתוכן ולפקודות מוגנת באימות משתמש. הזן את מפתח הגישה של הבעלים כדי לפתוח סשן מאובטח.</p>
+            <label for="dcmAccessKeyInput" style="font-size:0.9rem; font-weight:600;">מפתח גישה</label>
+            <input type="password" id="dcmAccessKeyInput" autocomplete="current-password" required placeholder="הדבק מפתח גישה..." style="padding:10px 12px; border-radius:10px; border:1px solid #475569; background:#090d16; color:#f8fafc; font-size:0.95rem;">
+            <div id="dcmAuthError" role="alert" style="display:none; color:#fca5a5; background:rgba(239,68,68,0.14); border:1px solid rgba(239,68,68,0.4); border-radius:8px; padding:8px 10px; font-size:0.85rem;"></div>
+            <button type="submit" id="dcmAuthSubmitBtn" style="padding:10px 14px; border:none; border-radius:10px; background:#0284c7; color:#ffffff; font-weight:700; font-size:0.95rem; cursor:pointer;">התחבר</button>
+        </form>
+    </dialog>
+
+    <dialog id="dcmIrDialog" aria-labelledby="dcmIrTitle" style="background:#0f172a; color:#e2e8f0; border:1px solid #334155; border-radius:16px; padding:22px; max-width:480px; width:94vw; box-shadow:0 24px 60px rgba(0,0,0,0.68);">
+        <div style="display:flex; flex-direction:column; gap:14px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+                <h2 id="dcmIrTitle" style="margin:0; font-size:1.15rem; color:#38bdf8;">🤖 נתב חכם (Intelligent Router)</h2>
+                <button type="button" onclick="closeDcmIrDialog()" aria-label="סגור" style="background:transparent; border:1px solid #475569; color:#cbd5e1; border-radius:8px; padding:4px 10px; cursor:pointer;">✕</button>
+            </div>
+            <div id="dcmIrStatusBadge" style="font-size:0.85rem; color:#94a3b8; background:#090d16; border:1px solid #1e293b; border-radius:10px; padding:8px 12px;">בודק חיבור לנתב המקומי...</div>
+
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button type="button" id="dcmIrVoiceBtn" onclick="recordDcmIrVoice()" style="flex:1; min-width:170px; padding:10px 14px; border:none; border-radius:10px; background:#0284c7; color:#ffffff; font-weight:700; cursor:pointer;">🎙️ הקלט פקודה קולית (5 שנ׳)</button>
+                <button type="button" id="dcmIrSpeakCurrentBtn" onclick="speakCurrentRecordViaIR()" style="padding:10px 12px; border:1px solid #38bdf8; border-radius:10px; background:rgba(56,189,248,0.12); color:#7dd3fc; font-weight:600; cursor:pointer;">🔊 הקרא פריט</button>
+                <button type="button" id="dcmIrStopAudioBtn" onclick="stopDcmIrAudio()" style="display:none; padding:10px 12px; border:1px solid #f87171; border-radius:10px; background:rgba(239,68,68,0.14); color:#fca5a5; font-weight:600; cursor:pointer;">⏹️ עצור</button>
+            </div>
+
+            <form id="dcmIrTextForm" onsubmit="submitDcmIrText(event)" style="display:flex; gap:8px;">
+                <input type="text" id="dcmIrTextInput" placeholder="או הקלד פקודה (הבא / הקודם / פתח / מסך מלא / עבור לנושא תזונה)..." style="flex:1; padding:10px 12px; border-radius:10px; border:1px solid #475569; background:#090d16; color:#f8fafc; font-size:0.92rem;">
+                <button type="submit" id="dcmIrTextSubmitBtn" style="padding:10px 16px; border:none; border-radius:10px; background:#10b981; color:#052e16; font-weight:700; cursor:pointer;">שלח</button>
+            </form>
+
+            <label style="display:flex; align-items:center; gap:8px; font-size:0.86rem; color:#cbd5e1; cursor:pointer;">
+                <input type="checkbox" id="dcmIrSpeakFeedback" checked>
+                <span>הקרא משוב/אישור בקול מקומי (Piper)</span>
+            </label>
+
+            <div id="dcmIrFeedback" role="status" aria-live="polite" style="display:none; font-size:0.9rem; color:#e2e8f0; background:rgba(15,23,42,0.9); border:1px solid #334155; border-radius:10px; padding:10px 12px; line-height:1.5;"></div>
+
+            <div id="dcmIrProposalBox" style="display:none; flex-direction:column; gap:10px; background:rgba(2,132,199,0.14); border:1px solid #38bdf8; border-radius:12px; padding:12px;">
+                <div id="dcmIrProposalText" style="font-size:0.95rem; font-weight:600; color:#f8fafc; white-space:pre-line;"></div>
+                <div style="display:flex; gap:8px;">
+                    <button type="button" id="dcmIrApproveBtn" onclick="approvePendingDcmIrProposal()" style="flex:1; padding:10px 14px; border:none; border-radius:10px; background:#22c55e; color:#052e16; font-weight:700; cursor:pointer;">✅ אשר ובצע</button>
+                    <button type="button" onclick="clearDcmIrProposal('הפעולה בוטלה.')" style="padding:10px 14px; border:1px solid #64748b; border-radius:10px; background:transparent; color:#cbd5e1; cursor:pointer;">✕ בטל</button>
+                </div>
+            </div>
+
+            <div id="dcmIrClarifyBox" style="display:none; flex-direction:column; gap:8px;">
+                <div style="font-size:0.85rem; color:#fbbf24;">בחר יעד מדויק מתוך תצורת DCM הנוכחית:</div>
+                <div id="dcmIrClarifyButtons" style="display:flex; flex-wrap:wrap; gap:6px;"></div>
+            </div>
+        </div>
+    </dialog>
+
+    <dialog id="dcmExerciseIntakeDialog" aria-labelledby="dcmExIntakeTitle" style="background:#0f172a; color:#e2e8f0; border:1px solid #334155; border-radius:16px; padding:22px; max-width:520px; width:94vw; box-shadow:0 24px 60px rgba(0,0,0,0.72);">
+        <div style="display:flex; flex-direction:column; gap:12px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+                <h2 id="dcmExIntakeTitle" style="margin:0; font-size:1.15rem; color:#fb923c;">🏋️ קליטת אינפוגרפיקת אימון → נגן תרגילים</h2>
+                <button type="button" onclick="closeDcmExerciseIntakeDialog()" aria-label="סגור" style="background:transparent; border:1px solid #475569; color:#cbd5e1; border-radius:8px; padding:4px 10px; cursor:pointer;">✕</button>
+            </div>
+            <p style="margin:0; font-size:0.86rem; color:#94a3b8;">העלה תמונת אינפוגרפיקה של אימון/יוגה — המערכת תחלץ אוטומטית תרגילים בעברית, תיצור אנימציות GIF ריאליסטיות, תשמור טיוטה ב-DCM וב-LLM-Wiki ותכין נגן מיידי (ללא Antigravity).</p>
+            <form id="dcmExIntakeForm" style="display:flex; flex-direction:column; gap:10px;">
+                <div id="dcmExDropzone" style="border:2px dashed #f97316; border-radius:12px; padding:16px; text-align:center; background:rgba(249,115,22,0.08); cursor:pointer;">
+                    <div id="dcmExDropLabel" style="font-weight:700; color:#fdba74;">גרור תמונה לכאן או לחץ לבחירת קובץ (JPG / PNG / WebP)</div>
+                    <input type="file" id="dcmExFileInput" accept="image/jpeg,image/png,image/webp" style="display:none;">
+                    <img id="dcmExPreview" alt="" style="display:none; max-height:170px; max-width:100%; margin:10px auto 0; border-radius:8px;">
+                </div>
+                <div>
+                    <label for="dcmExTitleInput" style="font-size:0.84rem; color:#cbd5e1; display:block; margin-bottom:4px;">שם השגרה (אופציונלי — מזוהה אוטומטית מהתמונה):</label>
+                    <input type="text" id="dcmExTitleInput" class="form-control" placeholder="למשל: אתגר 28 יום משקל גוף">
+                </div>
+                <label style="display:flex; align-items:center; gap:8px; font-size:0.88rem; cursor:pointer;">
+                    <input type="checkbox" id="dcmExGenerateGifs" checked>
+                    <span>צור אנימציות GIF ריאליסטיות לכל תרגיל (gpt-image-2)</span>
+                </label>
+                <label style="display:flex; align-items:center; gap:8px; font-size:0.88rem; cursor:pointer;">
+                    <input type="checkbox" id="dcmExSyncWiki" checked>
+                    <span>שמור אוטומטית כטיוטה ב-LLM-Wiki להפעלה בנגן Self Manage</span>
+                </label>
+                <div id="dcmExProgressWrap" style="display:none; background:#1e293b; border:1px solid #334155; border-radius:10px; padding:10px;">
+                    <div id="dcmExProgressText" style="font-size:0.86rem; color:#38bdf8; margin-bottom:6px;">מתחיל...</div>
+                    <div style="width:100%; height:10px; background:#0f172a; border-radius:999px; overflow:hidden;">
+                        <div id="dcmExProgressBar" style="height:100%; width:0%; background:#f97316; transition:width 250ms ease;"></div>
+                    </div>
+                </div>
+                <div id="dcmExResultBox" style="display:none; background:rgba(16,185,129,0.12); border:1px solid #10b981; border-radius:10px; padding:12px; font-size:0.88rem;"></div>
+                <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:4px;">
+                    <button type="button" onclick="closeDcmExerciseIntakeDialog()" style="background:#1e293b; color:#e2e8f0; border:1px solid #475569; border-radius:8px; padding:8px 14px; cursor:pointer;">סגור</button>
+                    <button type="submit" id="dcmExSubmitBtn" style="background:#f97316; color:#0f172a; font-weight:700; border:none; border-radius:8px; padding:8px 16px; cursor:pointer;">🚀 הפוך תמונה לשגרת אימון</button>
+                </div>
+            </form>
+        </div>
+    </dialog>
+
     <div class="container">
         <!-- CAPTURE & CONTROL PANEL -->
-        <aside class="panel">
+        <aside class="panel" id="captureAsidePanel">
+            <div class="mobile-only mobile-capture-header">
+                <strong style="color:#34d399; font-size:1rem;">➕ הזנה וכלים</strong>
+                <button type="button" class="btn-detail" style="margin:0;" onclick="setMobileTab('browse')">← חזרה לתצוגה</button>
+            </div>
             <h3 class="panel-title"><span>📥 קליטה מהירה (Capture)</span></h3>
+            <div style="margin-bottom:14px; padding:12px; border-radius:12px; background:rgba(249,115,22,0.12); border:1px solid #f97316; display:flex; flex-direction:column; gap:8px;">
+                <div style="font-size:0.86rem; color:#fdba74; font-weight:700;">🏋️ אינפוגרפיקת אימון → נגן תרגילים אוטומטי</div>
+                <button type="button" id="openDcmExIntakeBtn" onclick="openDcmExerciseIntakeDialog()" class="btn" style="margin:0; background:linear-gradient(135deg,#f97316,#ea580c); color:#fff;">➕ צור שגרת אימון מתמונה (GIF + LLM-Wiki)</button>
+            </div>
             <form id="captureForm">
                 <div class="form-group">
                     <label>כותרת / נושא (אם תשאיר ריק עם סרטון, יישאב אוטומטית מכותרת הסרטון)</label>
@@ -809,11 +1251,16 @@
                 <input type="text" id="outTitle" class="form-control" placeholder="למשל: מדריך בריאות המעי והשיער">
             </div>
             <button onclick="handleBuildOutput()" class="btn btn-build">🚀 הרכב תוצר מנבחרים (<span id="selectedCount">0</span>)</button>
+            <div class="mobile-only mobile-secondary-tools">
+                <button type="button" class="btn-detail" style="margin:0; flex:1;" onclick="setMobileTab('approvals')">✅ מרכז אישורים</button>
+                <a href="/vault/" target="_blank" class="btn-detail" style="margin:0; text-decoration:none; text-align:center;">📂 Vault</a>
+                <a href="/docs" target="_blank" class="btn-detail" style="margin:0; text-decoration:none; text-align:center;">⚡ API</a>
+            </div>
         </aside>
 
         <!-- CONTENT LISTING & RETRIEVAL PANEL -->
         <main class="panel" id="mainWorkspacePanel">
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:1rem; padding-bottom:0.75rem; border-bottom:1px solid #1e293b;">
+            <div id="mainHeaderBar" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:1rem; padding-bottom:0.75rem; border-bottom:1px solid #1e293b;">
                 <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
                     <span style="font-size:1.1rem; font-weight:800; color:#38bdf8;">📚 מאגר התכנים וספרים ויזואליים</span>
                     <span style="font-size:0.8rem; color:#94a3b8;" id="totalRecordsBadge"></span>
@@ -891,6 +1338,10 @@
 
             <!-- ==================== VIEW 1: GALLERY VIEW ==================== -->
             <div id="galleryViewWrapper">
+            <div class="gallery-search-bar">
+                <input type="search" id="searchInput" aria-label="חיפוש במאגר התכנים" placeholder="🔍 חפש פריט, נושא, מתכון או תג..." oninput="onGallerySearchInput()">
+                <button type="button" id="searchClearBtn" class="gallery-search-clear" style="display:none;" aria-label="נקה חיפוש" onclick="clearGallerySearch()">✕</button>
+            </div>
             <div class="domain-tabs">
                 <button class="tab-btn active" onclick="filterDomain('all', this)">🌐 הכל</button>
                 <button class="tab-btn" onclick="filterDomain('culinary', this)">🍳 קולינריה</button>
@@ -995,6 +1446,7 @@
     <div id="siteVoice">
         <button type="button" id="siteVoiceToggle" onclick="toggleSiteVoice()">🎤 הפעל קול</button>
         <button type="button" id="localVoicePilot" onclick="runLocalVoicePilot()">🎙️ פקודה מקומית (ניסוי)</button>
+        <button type="button" id="irCommandBtn" onclick="runProtectedIRCommand()">🤖 פקודת נתב חכם (IR)</button>
         <button type="button" id="siteCameraToggle" onclick="toggleSiteCamera()">📷 הפעל מצלמה</button>
         <video id="siteCameraPreview" autoplay playsinline muted></video>
         <span id="siteVoiceStatus">לחץ על "🎤 הפעל קול" לניווט קולי (הבא, הקודם, פתח, סגור)</span>
@@ -1011,6 +1463,7 @@
         <div class="media-stage-bar bottom">
             <button type="button" onclick="stepMediaStage(-1)">הקודם</button>
             <button type="button" onclick="stepMediaStage(1)">הבא</button>
+            <button type="button" onclick="runProtectedIRCommand()" style="border-color:#38bdf8; color:#7dd3fc;">🤖 קול (IR)</button>
             <span id="mediaVoiceStatus">מקשיב לפקודות קול</span>
             <div id="mediaStageTopics"></div>
         </div>
@@ -1244,7 +1697,13 @@
         }
 
         function getCoverImageUrl(r) {
-            if (!r || !r.source_url) return null;
+            if (!r) return null;
+            if (r.original_media_url && isImageUrl(r.original_media_url)) {
+                return r.original_media_url;
+            }
+            const imgs = recordImageUrls(r);
+            if (imgs.length > 0) return imgs[0];
+
             const urls = getParsedSourceUrls(r.source_url);
 
             // 1. If there's a video (YouTube), automatically use the screen shown when browsing it!
@@ -1257,11 +1716,7 @@
                 }
             }
 
-            // 2. Otherwise check for uploaded image or static image file (excluding text files)
-            const imgUrl = urls.find(u => isImageUrl(u));
-            if (imgUrl) return imgUrl;
-
-            // 3. Web page / Article URL -> return live screenshot of the web page!
+            // 2. Web page / Article URL -> return live screenshot of the web page!
             const webUrl = getWebPageUrl(r);
             if (webUrl) {
                 return `https://api.microlink.io/?url=${encodeURIComponent(webUrl)}&screenshot=true&meta=false&embed=screenshot.url`;
@@ -1514,6 +1969,9 @@
                     document.getElementById('capText').value = sharedText;
                 }
                 autoDetectSourceType();
+                if (window.matchMedia && window.matchMedia('(max-width: 900px)').matches) {
+                    setMobileTab('capture');
+                }
             }
         }
 
@@ -1552,9 +2010,32 @@
             styleEl.textContent = css;
         }
 
+        let gallerySearchTimer = null;
+        function onGallerySearchInput() {
+            const inp = document.getElementById('searchInput');
+            const clr = document.getElementById('searchClearBtn');
+            if (clr) clr.style.display = (inp && inp.value.trim()) ? 'inline-flex' : 'none';
+            if (gallerySearchTimer) clearTimeout(gallerySearchTimer);
+            gallerySearchTimer = setTimeout(() => fetchRecords(), 220);
+        }
+
+        function clearGallerySearch() {
+            const inp = document.getElementById('searchInput');
+            const clr = document.getElementById('searchClearBtn');
+            if (inp) inp.value = '';
+            if (clr) clr.style.display = 'none';
+            fetchRecords();
+        }
+
+        function loadRecords() {
+            return fetchRecords();
+        }
+
         async function fetchRecords() {
             try {
                 let params = new URLSearchParams();
+                const searchQuery = (document.getElementById('searchInput')?.value || '').trim();
+                if (searchQuery) params.append('query', searchQuery);
                 if (currentDomain !== 'all') params.append('domain', currentDomain);
                 if (currentSubTopic !== 'all') params.append('sub_topic', currentSubTopic);
                 const queryStr = params.toString();
@@ -1993,8 +2474,12 @@
             return typeof url === 'string' && /\.(txt|md|csv|json|rtf|log|yaml|yml|html|htm)(\?|$)/i.test(url);
         }
 
+        function isPdfUrl(url) {
+            return typeof url === 'string' && /\.pdf(\?|$)/i.test(url);
+        }
+
         function isImageUrl(url) {
-            if (typeof url !== 'string' || isTextFileUrl(url)) return false;
+            if (typeof url !== 'string' || isTextFileUrl(url) || isPdfUrl(url)) return false;
             return url.startsWith('/data/uploads/') || /\.(jpg|jpeg|png|webp|gif|svg|bmp)(\?|$)/i.test(url);
         }
 
@@ -2021,7 +2506,19 @@
         }
 
         function recordImageUrls(record) {
-            const urls = getParsedSourceUrls(record.source_url).filter(isImageUrl);
+            const rawUrls = getParsedSourceUrls(record.source_url);
+            const urls = rawUrls.filter(isImageUrl);
+
+            for (const u of rawUrls) {
+                if (isPdfUrl(u)) {
+                    const coverJpg = u + '_cover.jpg';
+                    const coverPng = u + '_cover.png';
+                    if (!urls.includes(coverJpg) && !urls.includes(coverPng)) {
+                        urls.push(coverJpg);
+                    }
+                }
+            }
+
             if (record.original_media_url && isImageUrl(record.original_media_url) && !urls.includes(record.original_media_url)) {
                 urls.unshift(record.original_media_url);
             }
@@ -2190,6 +2687,9 @@
         let voicePausedForSpeech = false;
         let siteVoiceAudio = null;
         let speechTurn = 0;
+        let voiceSpeechWatchdog = null;
+        let voiceRecognitionRunning = false;
+        let voiceRestartAttempts = 0;
 
         function refreshHumanVoice() {
             if (!window.speechSynthesis) return;
@@ -2209,32 +2709,51 @@
             speechSynthesis.addEventListener('voiceschanged', refreshHumanVoice);
         }
 
-        function pauseVoiceForSpeech() {
+        function pauseVoiceForSpeech(maxWaitMs = 9000) {
             voicePausedForSpeech = true;
+            clearTimeout(voiceSpeechWatchdog);
+            voiceSpeechWatchdog = setTimeout(() => {
+                // Safety net: Chrome/Android speechSynthesis or Audio may never fire onend.
+                if (siteVoiceAudio && siteVoiceAudio.paused) {
+                    siteVoiceAudio = null;
+                }
+                if (voicePausedForSpeech) {
+                    voicePausedForSpeech = false;
+                    if (window.speechSynthesis && speechSynthesis.speaking) {
+                        try { window.speechSynthesis.cancel(); } catch (e) {}
+                    }
+                    queueVoiceRestart(250);
+                }
+            }, maxWaitMs);
             try { mediaRecognition && mediaRecognition.abort(); } catch (e) {
                 try { mediaRecognition && mediaRecognition.stop(); } catch (err) {}
             }
         }
 
-        function resumeVoiceAfterSpeech() {
-            if (siteVoiceAudio && !siteVoiceAudio.paused) return;
-            if (window.speechSynthesis && speechSynthesis.speaking) return;
-            if (!voicePausedForSpeech) return;
+        function resumeVoiceAfterSpeech(force = false) {
+            if (!force && siteVoiceAudio && !siteVoiceAudio.paused) return;
+            if (!force && window.speechSynthesis && speechSynthesis.speaking) return;
+            clearTimeout(voiceSpeechWatchdog);
+            voiceSpeechWatchdog = null;
             voicePausedForSpeech = false;
             if (!mediaVoiceWanted || !mediaRecognition) return;
-            setTimeout(() => {
-                if (voicePausedForSpeech || (siteVoiceAudio && !siteVoiceAudio.paused)) return;
-                try { mediaRecognition.start(); } catch (e) {}
-            }, 500);
+            queueVoiceRestart(420);
         }
 
-        function stopSpokenAudio() {
+        function stopSpokenAudio(keepPaused = false) {
             speechTurn += 1;
+            clearTimeout(voiceSpeechWatchdog);
+            voiceSpeechWatchdog = null;
             if (siteVoiceAudio) {
-                siteVoiceAudio.pause();
+                try { siteVoiceAudio.pause(); } catch (e) {}
                 siteVoiceAudio = null;
             }
-            if (window.speechSynthesis) window.speechSynthesis.cancel();
+            if (window.speechSynthesis) {
+                try { window.speechSynthesis.cancel(); } catch (e) {}
+            }
+            if (!keepPaused) {
+                voicePausedForSpeech = false;
+            }
         }
 
         function cleanSpokenText(text) {
@@ -2272,8 +2791,8 @@
         async function speakMedia(text) {
             const spoken = cleanSpokenText(text).slice(0, 400);
             if (!spoken) return;
-            stopSpokenAudio();
-            pauseVoiceForSpeech();
+            stopSpokenAudio(true);
+            pauseVoiceForSpeech(Math.max(5000, Math.min(14000, spoken.length * 105)));
             const turn = speechTurn;
             refreshHumanVoice();
             if (humanVoice && /hila/i.test(humanVoice.name)) {
@@ -2283,6 +2802,7 @@
             try {
                 const response = await fetch('/api/v1/speech', {
                     method: 'POST',
+                    credentials: 'same-origin',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ text: spoken })
                 });
@@ -2293,19 +2813,26 @@
                     const url = URL.createObjectURL(blob);
                     const audio = new Audio(url);
                     siteVoiceAudio = audio;
-                    audio.onended = () => {
+                    const finishAudio = () => {
                         URL.revokeObjectURL(url);
                         if (siteVoiceAudio === audio) {
                             siteVoiceAudio = null;
-                            resumeVoiceAfterSpeech();
+                            resumeVoiceAfterSpeech(true);
                         }
                     };
-                    await audio.play();
-                    return;
+                    audio.onended = finishAudio;
+                    audio.onerror = finishAudio;
+                    try {
+                        await audio.play();
+                        return;
+                    } catch (playErr) {
+                        URL.revokeObjectURL(url);
+                        if (siteVoiceAudio === audio) siteVoiceAudio = null;
+                    }
                 }
             } catch (e) {}
             if (turn === speechTurn) speakWithBrowserVoice(spoken, turn);
-            else resumeVoiceAfterSpeech();
+            else resumeVoiceAfterSpeech(true);
         }
 
         function setMediaVoiceStatus(text) {
@@ -2483,6 +3010,8 @@
         function stopSiteVoice() {
             mediaVoiceWanted = false;
             voicePausedForSpeech = false;
+            voiceRecognitionRunning = false;
+            voiceRestartAttempts = 0;
             clearTimeout(voiceRestartTimer);
             clearTimeout(voiceForgetTimer);
             stopSpokenAudio();
@@ -2504,20 +3033,19 @@
             }
         }
 
-        function startSiteVoice(fromUser) {
+        function createSiteRecognitionInstance() {
             const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
             const toggle = document.getElementById('siteVoiceToggle');
-            if (!Recognition) {
-                setMediaVoiceStatus('הדפדפן הזה לא תומך בפקודות קול. אפשר להשתמש בכפתורים.');
-                return;
-            }
-            mediaVoiceWanted = true;
-            if (!mediaRecognition) {
-                const recognition = new Recognition();
-                mediaRecognition = recognition;
-                recognition.lang = 'he-IL';
-                recognition.continuous = false;
-                recognition.interimResults = false;
+            if (!Recognition) return null;
+            const recognition = new Recognition();
+            recognition.lang = 'he-IL';
+            recognition.continuous = false;
+            recognition.interimResults = false;
+            recognition.onstart = () => {
+                voiceRecognitionRunning = true;
+                voiceRestartAttempts = 0;
+                if (toggle && mediaVoiceWanted) toggle.textContent = '🔇 כבה קול (מקשיב)';
+            };
                 recognition.onresult = (event) => {
                     if (voicePausedForSpeech || (siteVoiceAudio && !siteVoiceAudio.paused)) return;
                     const result = event.results[event.results.length - 1];
@@ -2526,23 +3054,44 @@
                     handleMediaVoice(result[0]?.transcript || '');
                 };
                 recognition.onerror = (event) => {
+                    voiceRecognitionRunning = false;
                     if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
                         mediaVoiceWanted = false;
                         if (toggle) toggle.textContent = '🎤 הפעל קול';
                         setMediaVoiceStatus('לחץ על הפעל קול כדי לאפשר מיקרופון. אחר כך אפשר לנווט מהכניסה.');
                         return;
                     }
-                    queueVoiceRestart();
+                    queueVoiceRestart(event.error === 'aborted' ? 450 : 350);
                 };
-                recognition.onend = () => queueVoiceRestart();
+                recognition.onend = () => {
+                    voiceRecognitionRunning = false;
+                    queueVoiceRestart(250);
+                };
+            return recognition;
+        }
+
+        function startSiteVoice(fromUser) {
+            const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            const toggle = document.getElementById('siteVoiceToggle');
+            if (!Recognition) {
+                setMediaVoiceStatus('הדפדפן הזה לא תומך בפקודות קול. אפשר להשתמש בכפתורים.');
+                return;
+            }
+            mediaVoiceWanted = true;
+            voicePausedForSpeech = false;
+            voiceRestartAttempts = 0;
+            if (!mediaRecognition) {
+                mediaRecognition = createSiteRecognitionInstance();
             }
             try {
                 mediaRecognition.start();
                 if (toggle) toggle.textContent = '🔇 כבה קול (מקשיב)';
+                setMediaVoiceStatus('🎙️ מקשיב — אמור הבא, הקודם, פתח או שם נושא');
                 if (fromUser) greetSiteVoice();
             } catch (e) {
                 if (e && e.name === 'InvalidStateError') {
                     if (toggle) toggle.textContent = '🔇 כבה קול (מקשיב)';
+                    queueVoiceRestart(350);
                     return;
                 }
                 if (fromUser) setMediaVoiceStatus('לא הצלחתי להפעיל את המיקרופון. נסה שוב.');
@@ -2552,22 +3101,49 @@
         let voiceRestartTimer = null;
         let voiceForgetTimer = null;
 
-        function queueVoiceRestart() {
-            if (!mediaVoiceWanted || !mediaRecognition || voicePausedForSpeech) return;
+        function queueVoiceRestart(delayMs = 250) {
+            if (!mediaVoiceWanted || voicePausedForSpeech) return;
             if (siteVoiceAudio && !siteVoiceAudio.paused) return;
             clearTimeout(voiceRestartTimer);
             voiceRestartTimer = setTimeout(() => {
-                try { mediaRecognition.start(); } catch (e) {}
-            }, 200);
+                if (!mediaVoiceWanted || voicePausedForSpeech) return;
+                if (siteVoiceAudio && !siteVoiceAudio.paused) return;
+                if (voiceRecognitionRunning) return;
+                if (!mediaRecognition) {
+                    mediaRecognition = createSiteRecognitionInstance();
+                }
+                if (!mediaRecognition) return;
+                try {
+                    mediaRecognition.start();
+                } catch (e) {
+                    if (e && e.name === 'InvalidStateError') {
+                        // Browser may still be tearing down previous session; recreate after 2 failed retries.
+                        voiceRestartAttempts += 1;
+                        if (voiceRestartAttempts >= 2) {
+                            try { mediaRecognition.abort(); } catch (err) {}
+                            mediaRecognition = createSiteRecognitionInstance();
+                            voiceRestartAttempts = 0;
+                        }
+                        queueVoiceRestart(600);
+                    } else if (voiceRestartAttempts < 5) {
+                        voiceRestartAttempts += 1;
+                        mediaRecognition = createSiteRecognitionInstance();
+                        queueVoiceRestart(900);
+                    }
+                }
+            }, delayMs);
         }
 
         function scheduleVoiceForget() {
             clearTimeout(voiceForgetTimer);
             voiceForgetTimer = setTimeout(() => {
-                setMediaVoiceStatus('מקשיב');
-                if (!mediaRecognition || !mediaVoiceWanted) return;
-                try { mediaRecognition.abort(); } catch (e) {}
-            }, 4000);
+                if (!mediaVoiceWanted) return;
+                if (voicePausedForSpeech || (siteVoiceAudio && !siteVoiceAudio.paused)) return;
+                setMediaVoiceStatus('🎙️ מקשיב — אמור הבא, הקודם, פתח או שם נושא');
+                if (!voiceRecognitionRunning) {
+                    queueVoiceRestart(150);
+                }
+            }, 2500);
         }
 
         function startMediaVoice() {
@@ -2582,7 +3158,7 @@
             ['close', ['סגור', 'סגרי', 'סגירה', 'close']],
             ['open', ['פתח', 'הצג', 'open', 'show']],
             ['next', ['הבא', 'קדימה', 'אבא', 'אבה', 'הבה', 'הבאה', 'הבע', 'בא', 'בה', 'next', 'forward', 'נקסט', 'nekst']],
-            ['prev', ['קודם', 'הקודם', 'previous', 'prev']],
+            ['prev', ['קודם', 'הקודם', 'קודמת', 'הקודמת', 'אקודם', 'הקדם', 'קדם', 'חזור', 'חזרה', 'previous', 'prev']],
             ['topics', ['נושא', 'נושאים', 'תחום', 'תחומים', 'הכל', 'topic', 'topics', 'subject', 'subjects']],
             ['subtopics', ['תת נושא', 'תתי נושאים', 'תת נושאים']]
         ];
@@ -2607,6 +3183,13 @@
             return ['הבא', 'אבא', 'קדימה', 'next'].some(word => editDistance(token, word) <= 1);
         }
 
+        function tokenIsPrev(token) {
+            if (!token) return false;
+            if (['קודם', 'הקודם', 'קודמת', 'הקודמת', 'אקודם', 'הקדם', 'קדם', 'חזור', 'חזרה', 'previous', 'prev'].includes(token)) return true;
+            if (token.length < 4 || token.length > 7) return false;
+            return ['הקודם', 'קודם'].some(word => editDistance(token, word) <= 1);
+        }
+
         function matchVoiceCommand(phrase) {
             const norm = String(phrase || '').trim();
             if (/(?:סגור|סגרי|צא מ|ביטול)\s+מסך\s+מלא|close fullscreen|exit fullscreen/i.test(norm)) {
@@ -2620,8 +3203,9 @@
                 const pair = i > 0 ? `${tokens[i - 1]} ${tokens[i]}` : '';
                 const triple = i > 1 ? `${tokens[i - 2]} ${tokens[i - 1]} ${tokens[i]}` : '';
                 if (tokenIsNext(tokens[i]) || pair === 'ה בא' || pair === 'א בא' || pair === 'ה בע') return 'next';
+                if (tokenIsPrev(tokens[i]) || pair === 'ה קודם' || pair === 'א קודם') return 'prev';
                 for (const [id, words] of VOICE_COMMANDS) {
-                    if (id === 'next') continue;
+                    if (id === 'next' || id === 'prev') continue;
                     if (words.includes(tokens[i]) || (pair && words.includes(pair)) || (triple && words.includes(triple))) return id;
                 }
             }
@@ -2751,6 +3335,8 @@
             if (!items.length) return;
             mediaStageIndex = (mediaStageIndex + delta + items.length) % items.length;
             renderMediaStage();
+            const shown = items[mediaStageIndex];
+            if (shown) markVoiceBrowsing(shown.recordId);
         }
 
         let localVoiceToken = '';
@@ -2967,6 +3553,77 @@
             }
             return false;
         }
+
+        let lastVisionReceipt = '';
+        let visionReady = false;
+        function advanceFromSwipe() {
+            if (mediaStageOpen) {
+                const record = currentRecords[voiceRecordIndex];
+                const parts = record ? mediaPartsOf(record.id) : [];
+                const part = parts.findIndex(item => item.index === mediaStageIndex);
+                if (part >= 0 && part + 1 < parts.length) {
+                    handleExactVoiceNavigation('הצג את הבא');
+                    return;
+                }
+            }
+            handleExactVoiceNavigation('הפריט הבא');
+        }
+        function retreatFromSwipe() {
+            if (mediaStageOpen) {
+                const record = currentRecords[voiceRecordIndex];
+                const parts = record ? mediaPartsOf(record.id) : [];
+                const part = parts.findIndex(item => item.index === mediaStageIndex);
+                if (part > 0) {
+                    handleExactVoiceNavigation('הצג את הקודם');
+                    return;
+                }
+            }
+            handleExactVoiceNavigation('הפריט הקודם');
+        }
+        function applyVisionAction(action) {
+            if (action === 'previous' || action === 'demo_previous') {
+                retreatFromSwipe();
+                return;
+            }
+            if (action === 'open' || action === 'demo_open') {
+                openFocusedRecord();
+                return;
+            }
+            if (action === 'close' || action === 'demo_close') {
+                if (mediaStageOpen || document.fullscreenElement) closeMediaStage();
+                else setMediaVoiceStatus('אין מסך פתוח לסגירה');
+                return;
+            }
+            if (action === 'fullscreen' || action === 'demo_fullscreen') {
+                if (document.fullscreenElement) {
+                    document.exitFullscreen().catch(() => {});
+                    return;
+                }
+                const stage = document.getElementById('mediaStage');
+                const target = mediaStageOpen && stage ? stage : document.documentElement;
+                if (target.requestFullscreen) target.requestFullscreen().catch(() => {});
+                return;
+            }
+            advanceFromSwipe();
+        }
+        async function pollVisionSwipe() {
+            if (document.hidden) return;
+            try {
+                const res = await fetch('/api/v1/vision/latest', { credentials: 'same-origin' });
+                if (!res.ok) return;
+                const data = await res.json();
+                const id = data.receipt && data.receipt.id;
+                if (!visionReady) {
+                    visionReady = true;
+                    lastVisionReceipt = id || '';
+                    return;
+                }
+                if (!id || id === lastVisionReceipt) return;
+                lastVisionReceipt = id;
+                applyVisionAction(data.receipt.action);
+            } catch { /* the camera API may be closed */ }
+        }
+        setInterval(pollVisionSwipe, 400);
 
         function syncDomainTabs(domain) {
             document.querySelectorAll('.domain-tabs .tab-btn').forEach(btn => {
@@ -3355,7 +4012,7 @@
                         return;
                     }
                 }
-                if (!voiceBrowsingItems && choicesAreOpen()) {
+                if (!mediaStageOpen && !currentRecords.length && !voiceBrowsingItems && choicesAreOpen()) {
                     speakOpenChoices();
                     return;
                 }
@@ -3389,7 +4046,9 @@
                 return;
             }
             if (openRecordByNameStart(phrase)) return;
-            setMediaVoiceStatus(`לא זיהיתי פקודה: ${transcript}`);
+            setMediaVoiceStatus(`לא זיהיתי: "${transcript}" — ממשיך להאזין...`);
+            scheduleVoiceForget();
+            if (mediaVoiceWanted && !voiceRecognitionRunning) queueVoiceRestart(300);
         }
 
         document.addEventListener('keydown', (event) => {
@@ -4248,10 +4907,14 @@
 
         function applyBookViewModeLayout(mode, persist = true) {
             bookViewMode = mode;
+            const isMobileViewport = window.matchMedia && window.matchMedia('(max-width: 900px)').matches;
             const containerEl = document.querySelector('.container');
             const asideEl = document.querySelector('aside.panel');
             const btn = document.getElementById('toggleStandaloneBtn');
-            if (mode === 'standalone' && activePrimaryView === 'books') {
+            if (isMobileViewport) {
+                if (asideEl) asideEl.style.display = '';
+                if (containerEl) containerEl.style.gridTemplateColumns = '';
+            } else if (mode === 'standalone' && activePrimaryView === 'books') {
                 if (asideEl) asideEl.style.display = 'none';
                 if (containerEl) containerEl.style.gridTemplateColumns = '1fr';
                 if (btn) btn.textContent = '📐 חזור למצב מוטמע';
@@ -5243,6 +5906,9 @@
             const chapterId = params.get('chapter_id');
             const entryId = params.get('entry_id');
             if (view === 'books' || bookId) {
+                if (window.matchMedia && window.matchMedia('(max-width: 900px)').matches) {
+                    setMobileTab('books');
+                }
                 await switchPrimaryView('books');
                 if (bookId) {
                     const sel = document.getElementById('visualBookSelect');
@@ -5252,15 +5918,648 @@
             }
         }
 
+        let dcmAuthState = { authenticated: false, auth_required: false, user_id: null, session_id: null };
+
+        async function initDcmAuth() {
+            const dialog = document.getElementById('dcmAuthDialog');
+            const logoutBtn = document.getElementById('dcmLogoutBtn');
+            if (dialog) {
+                dialog.addEventListener('cancel', (ev) => {
+                    if (dcmAuthState.auth_required && !dcmAuthState.authenticated) {
+                        ev.preventDefault();
+                    }
+                });
+            }
+            try {
+                const res = await fetch('/api/v1/auth/status', { credentials: 'same-origin' });
+                if (res.ok) {
+                    dcmAuthState = await res.json();
+                }
+            } catch (e) {
+                console.error('Failed to check auth status:', e);
+            }
+            if (logoutBtn) {
+                logoutBtn.style.display = (dcmAuthState.auth_required && dcmAuthState.authenticated) ? 'inline-flex' : 'none';
+            }
+            if (dcmAuthState.auth_required && !dcmAuthState.authenticated) {
+                if (dialog && !dialog.open) {
+                    dialog.showModal();
+                    const inp = document.getElementById('dcmAccessKeyInput');
+                    if (inp) inp.focus();
+                }
+                return false;
+            }
+            return true;
+        }
+
+        async function submitDcmLogin(event) {
+            event.preventDefault();
+            const inp = document.getElementById('dcmAccessKeyInput');
+            const errBox = document.getElementById('dcmAuthError');
+            const btn = document.getElementById('dcmAuthSubmitBtn');
+            const dialog = document.getElementById('dcmAuthDialog');
+            const accessKey = (inp ? inp.value : '').trim();
+            if (!accessKey) return;
+            if (errBox) { errBox.style.display = 'none'; errBox.textContent = ''; }
+            if (btn) btn.disabled = true;
+            try {
+                const res = await fetch('/api/v1/auth/login', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ access_key: accessKey }),
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    if (errBox) {
+                        errBox.textContent = data.detail || 'התחברות נכשלה';
+                        errBox.style.display = 'block';
+                    }
+                    return;
+                }
+                if (inp) inp.value = '';
+                dcmAuthState = {
+                    authenticated: true,
+                    auth_required: true,
+                    user_id: data.user_id || null,
+                    session_id: data.session_id || null,
+                };
+                const logoutBtn = document.getElementById('dcmLogoutBtn');
+                if (logoutBtn) logoutBtn.style.display = 'inline-flex';
+                if (dialog && dialog.open) dialog.close();
+                await loadDomainConfig();
+                await checkUrlDeepLinkForBooks();
+            } catch (err) {
+                if (errBox) {
+                    errBox.textContent = 'שגיאת תקשורת מול השרת';
+                    errBox.style.display = 'block';
+                }
+            } finally {
+                if (btn) btn.disabled = false;
+            }
+        }
+
+        async function logoutDcm() {
+            try {
+                await fetch('/api/v1/auth/logout', { method: 'POST', credentials: 'same-origin' });
+            } finally {
+                window.location.reload();
+            }
+        }
+
+        function buildServerIRStatePayload() {
+            const record = currentRecords[voiceRecordIndex];
+            const parts = record ? mediaPartsOf(record.id) : [];
+            const partPos = mediaStageOpen ? parts.findIndex(p => p.index === mediaStageIndex) : -1;
+            return {
+                domain: currentDomain || 'all',
+                sub_topic: currentSubTopic || 'all',
+                record_ids: currentRecords.map(r => String(r.id)).slice(0, 200),
+                focused_index: record ? voiceRecordIndex : null,
+                stage_open: Boolean(mediaStageOpen),
+                media_index: partPos >= 0 ? partPos : 0,
+                media_count: parts.length,
+                fullscreen: Boolean(mediaStageOpen && document.fullscreenElement === document.getElementById('mediaStage')),
+            };
+        }
+
+        const IR_ACTION_NAMES = {
+            'item.open': 'פתח את הפריט',
+            'item.next': 'הפריט הבא',
+            'item.prev': 'הפריט הקודם',
+            'file.next': 'הצג את הבא',
+            'file.prev': 'הצג את הקודם',
+            'view.fullscreen': 'הצג במסך מלא',
+            'view.exit_fullscreen': 'צא ממסך מלא',
+            'topic.open': 'עבור לנושא',
+            'subtopic.open': 'עבור לתת-נושא',
+            'content.search': 'חיפוש תוכן',
+            'content.filter': 'סינון תוכן',
+        };
+        let dcmIrBusy = false;
+        let dcmIrPendingProposal = null;
+        let dcmIrAudioPlayer = null;
+        let dcmIrAudioUrl = null;
+
+        function setDcmIrFeedback(message, isError = false) {
+            const box = document.getElementById('dcmIrFeedback');
+            if (!box) return;
+            if (!message) {
+                box.style.display = 'none';
+                box.textContent = '';
+                return;
+            }
+            box.textContent = message;
+            box.style.display = 'block';
+            box.style.borderColor = isError ? 'rgba(239,68,68,0.6)' : '#334155';
+            box.style.color = isError ? '#fca5a5' : '#e2e8f0';
+            setMediaVoiceStatus(message);
+        }
+
+        function clearDcmIrProposal(statusMessage = '') {
+            dcmIrPendingProposal = null;
+            const pBox = document.getElementById('dcmIrProposalBox');
+            const cBox = document.getElementById('dcmIrClarifyBox');
+            if (pBox) pBox.style.display = 'none';
+            if (cBox) cBox.style.display = 'none';
+            if (statusMessage) setDcmIrFeedback(statusMessage);
+        }
+
+        function stopDcmIrAudio() {
+            if (dcmIrAudioPlayer) {
+                try { dcmIrAudioPlayer.pause(); } catch {}
+                dcmIrAudioPlayer = null;
+            }
+            if (dcmIrAudioUrl) {
+                URL.revokeObjectURL(dcmIrAudioUrl);
+                dcmIrAudioUrl = null;
+            }
+            const stopBtn = document.getElementById('dcmIrStopAudioBtn');
+            if (stopBtn) stopBtn.style.display = 'none';
+        }
+
+        async function playDcmIrSpeech(text) {
+            const clean = String(text || '').trim().slice(0, 850);
+            if (!clean) return;
+            stopDcmIrAudio();
+            try {
+                const res = await fetch('/api/v1/ir/speech/synthesize', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ text: clean }),
+                });
+                if (!res.ok) return;
+                const blob = await res.blob();
+                if (!blob.size) return;
+                dcmIrAudioUrl = URL.createObjectURL(blob);
+                const audio = new Audio(dcmIrAudioUrl);
+                dcmIrAudioPlayer = audio;
+                const stopBtn = document.getElementById('dcmIrStopAudioBtn');
+                if (stopBtn) stopBtn.style.display = 'inline-flex';
+                audio.onended = () => stopDcmIrAudio();
+                audio.onerror = () => stopDcmIrAudio();
+                await audio.play();
+            } catch {
+                stopDcmIrAudio();
+            }
+        }
+
+        async function speakCurrentRecordViaIR() {
+            const record = currentRecords[voiceRecordIndex];
+            if (!record) {
+                setDcmIrFeedback('אין פריט פעיל להקראה במסך הנוכחי.', true);
+                return;
+            }
+            const text = [record.title, record.summary].filter(Boolean).join('. ').slice(0, 850);
+            setDcmIrFeedback(`מקריא: ${record.title}`);
+            await playDcmIrSpeech(text);
+        }
+
+        async function refreshDcmIrStatus() {
+            const badge = document.getElementById('dcmIrStatusBadge');
+            if (!badge) return null;
+            try {
+                const res = await fetch('/api/v1/ir/status', { credentials: 'same-origin' });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    badge.textContent = data.detail || 'נדרשת התחברות ל-DCM.';
+                    return null;
+                }
+                if (data.configured) {
+                    const caps = [];
+                    if (data.transcription) caps.push('תמלול מקומי (Whisper)');
+                    if (data.speech) caps.push('הקראה מקומית (Piper)');
+                    badge.textContent = `מחובר לנתב מקומי${caps.length ? ' · ' + caps.join(' + ') : ''} · ללא מודל חיצוני`;
+                    badge.style.color = '#86efac';
+                } else {
+                    badge.textContent = 'הנתב המקומי עדיין נטען (או אינו מוגדר) — נסה שוב בעוד כמה שניות.';
+                    badge.style.color = '#fcd34d';
+                }
+                return data;
+            } catch {
+                badge.textContent = 'שגיאת תקשורת בבדיקת הנתב החכם.';
+                badge.style.color = '#fca5a5';
+                return null;
+            }
+        }
+
+        function closeDcmIrDialog() {
+            stopDcmIrAudio();
+            clearDcmIrProposal();
+            const dialog = document.getElementById('dcmIrDialog');
+            if (dialog && dialog.open) dialog.close();
+        }
+
+        async function runProtectedIRCommand() {
+            if (!dcmAuthState.authenticated) {
+                setMediaVoiceStatus('יש להתחבר תחילה כדי להשתמש בנתב החכם (IR).');
+                const authDialog = document.getElementById('dcmAuthDialog');
+                if (authDialog && !authDialog.open) authDialog.showModal();
+                return;
+            }
+            clearDcmIrProposal();
+            setDcmIrFeedback('');
+            const dialog = document.getElementById('dcmIrDialog');
+            if (dialog && !dialog.open) dialog.showModal();
+            await refreshDcmIrStatus();
+            const inp = document.getElementById('dcmIrTextInput');
+            if (inp) inp.focus();
+        }
+
+        async function sendDcmIrIntentPayload(payloadFactory) {
+            if (dcmIrBusy) return;
+            dcmIrBusy = true;
+            clearDcmIrProposal();
+            const localBefore = localVoiceContext().version;
+            try {
+                const stateRes = await fetch('/api/v1/ir/state', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(buildServerIRStatePayload()),
+                });
+                const stateData = await stateRes.json().catch(() => ({}));
+                if (!stateRes.ok) {
+                    setDcmIrFeedback(stateData.detail || 'שגיאה בסנכרון מצב המסך מול השרת.', true);
+                    return;
+                }
+                const extra = await payloadFactory();
+                if (!extra) return;
+                const intentRes = await fetch('/api/v1/ir/intent', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ state_version: stateData.state_version, ...extra }),
+                });
+                const proposal = await intentRes.json().catch(() => ({}));
+                if (!intentRes.ok) {
+                    setDcmIrFeedback(proposal.detail || 'הנתב החכם (IR) אינו זמין כרגע.', true);
+                    return;
+                }
+                if (proposal.status === 'clarification' && Array.isArray(proposal.available_targets) && proposal.available_targets.length) {
+                    const heardPrefix = proposal.transcript ? `שמעתי: "${proposal.transcript}" — ` : '';
+                    setDcmIrFeedback(`${heardPrefix}${proposal.message || 'נדרשת בחירה מדויקת.'}`);
+                    const cBox = document.getElementById('dcmIrClarifyBox');
+                    const cButtons = document.getElementById('dcmIrClarifyButtons');
+                    if (cBox && cButtons) {
+                        cButtons.textContent = '';
+                        const actId = proposal.action?.id;
+                        const prefix = actId === 'subtopic.open' ? 'עבור לתת נושא ' : 'עבור לנושא ';
+                        proposal.available_targets.forEach((entry) => {
+                            const btn = document.createElement('button');
+                            btn.type = 'button';
+                            btn.textContent = entry.label || entry.key;
+                            btn.style.cssText = 'padding:6px 12px; border-radius:8px; border:1px solid #38bdf8; background:rgba(56,189,248,0.12); color:#e2e8f0; cursor:pointer; font-size:0.86rem;';
+                            btn.onclick = () => sendDcmIrIntentPayload(async () => ({ text: prefix + (entry.label || entry.key) }));
+                            cButtons.appendChild(btn);
+                        });
+                        cBox.style.display = 'flex';
+                    }
+                    return;
+                }
+                if (!proposal.proposal_id || !proposal.action) {
+                    const heardPrefix = proposal.transcript ? `שמעתי: "${proposal.transcript}". ` : '';
+                    setDcmIrFeedback(`${heardPrefix}${proposal.message || 'לא זוהתה פעולה זמינה במסך הנוכחי.'}`, true);
+                    return;
+                }
+                const targetLabel = proposal.resolved_target?.label || proposal.resolved_target?.query || '';
+                const label = `${IR_ACTION_NAMES[proposal.action.id] || proposal.action.id}${targetLabel ? ' — ' + targetLabel : ''}`;
+                const lines = [];
+                if (proposal.transcript) lines.push(`תמלול: "${proposal.transcript}"`);
+                lines.push(`פעולה מוצעת: ${label}`);
+                dcmIrPendingProposal = {
+                    proposalId: proposal.proposal_id,
+                    stateVersion: stateData.state_version,
+                    localVersion: localBefore,
+                    label,
+                };
+                const pText = document.getElementById('dcmIrProposalText');
+                const pBox = document.getElementById('dcmIrProposalBox');
+                if (pText) pText.textContent = lines.join('\n');
+                if (pBox) pBox.style.display = 'flex';
+                setDcmIrFeedback('ממתין לאישור מפורש לפני ביצוע.');
+                const speakCb = document.getElementById('dcmIrSpeakFeedback');
+                if (speakCb && speakCb.checked) {
+                    playDcmIrSpeech(`האם לבצע: ${label}?`);
+                }
+            } catch (err) {
+                setDcmIrFeedback('שגיאה בתקשורת עם הנתב החכם (IR).', true);
+            } finally {
+                dcmIrBusy = false;
+            }
+        }
+
+        async function submitDcmIrText(event) {
+            event.preventDefault();
+            const inp = document.getElementById('dcmIrTextInput');
+            const text = (inp ? inp.value : '').trim();
+            if (!text) return;
+            await sendDcmIrIntentPayload(async () => ({ text }));
+        }
+
+        async function recordDcmIrVoice() {
+            if (dcmIrBusy) return;
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                setDcmIrFeedback('הדפדפן אינו מאפשר גישה למיקרופון (נדרש HTTPS או localhost).', true);
+                return;
+            }
+            const voiceBtn = document.getElementById('dcmIrVoiceBtn');
+            let stream;
+            await sendDcmIrIntentPayload(async () => {
+                try {
+                    if (voiceBtn) { voiceBtn.disabled = true; voiceBtn.textContent = '🔴 מקליט (5 שניות)...'; }
+                    setDcmIrFeedback('מקליט 5 שניות — אמור פקודה אחת ברורה.');
+                    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    const recorder = new MediaRecorder(stream);
+                    const chunks = [];
+                    recorder.ondataavailable = (ev) => { if (ev.data.size) chunks.push(ev.data); };
+                    const done = new Promise((resolve, reject) => {
+                        recorder.onstop = () => resolve(new Blob(chunks, { type: recorder.mimeType }));
+                        recorder.onerror = () => reject(new Error('recording failed'));
+                    });
+                    recorder.start();
+                    await new Promise((resolve) => setTimeout(resolve, 5000));
+                    recorder.stop();
+                    const blob = await done;
+                    if (!blob.size || blob.size > 10000000) {
+                        setDcmIrFeedback('גודל ההקלטה אינו תקין.', true);
+                        return null;
+                    }
+                    const bytes = new Uint8Array(await blob.arrayBuffer());
+                    let binary = '';
+                    for (let i = 0; i < bytes.length; i += 32768) {
+                        binary += String.fromCharCode(...bytes.subarray(i, i + 32768));
+                    }
+                    setDcmIrFeedback('מתמלל ומנתח פקודה באופן מקומי...');
+                    return { audio_base64: btoa(binary) };
+                } catch {
+                    setDcmIrFeedback('לא ניתן להקליט מהמיקרופון. בדוק הרשאות מיקרופון.', true);
+                    return null;
+                } finally {
+                    if (stream) stream.getTracks().forEach((t) => t.stop());
+                    if (voiceBtn) { voiceBtn.disabled = false; voiceBtn.textContent = '🎙️ הקלט פקודה קולית (5 שנ׳)'; }
+                }
+            });
+        }
+
+        async function approvePendingDcmIrProposal() {
+            if (!dcmIrPendingProposal) return;
+            const pending = dcmIrPendingProposal;
+            if (localVoiceContext().version !== pending.localVersion) {
+                clearDcmIrProposal('המסך השתנה לפני האישור; הפעולה בוטלה.');
+                return;
+            }
+            const approveBtn = document.getElementById('dcmIrApproveBtn');
+            if (approveBtn) approveBtn.disabled = true;
+            try {
+                const approveRes = await fetch('/api/v1/ir/approve', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        proposal_id: pending.proposalId,
+                        state_version: pending.stateVersion,
+                        confirmed: true,
+                    }),
+                });
+                const approved = await approveRes.json().catch(() => ({}));
+                if (!approveRes.ok || !approved.approved) {
+                    clearDcmIrProposal(approved.detail || 'אישור הפעולה נדחה (ייתכן שהמסך השתנה).');
+                    return;
+                }
+                const actId = approved.action.id;
+                const target = approved.resolved_target || {};
+                clearDcmIrProposal();
+                const dialog = document.getElementById('dcmIrDialog');
+                if (dialog && dialog.open) dialog.close();
+                if (actId === 'topic.open' && target.key) {
+                    await chooseMediaDomain(target.key);
+                } else if (actId === 'subtopic.open' && target.key) {
+                    await chooseMediaSubTopic(target.key);
+                } else if (actId === 'view.fullscreen') {
+                    const stage = document.getElementById('mediaStage');
+                    if (stage?.requestFullscreen) {
+                        try { await stage.requestFullscreen(); }
+                        catch { setMediaVoiceStatus('הדפדפן לא אישר מסך מלא.'); }
+                    }
+                } else if (actId === 'view.exit_fullscreen') {
+                    if (document.fullscreenElement) await document.exitFullscreen();
+                } else if (actId === 'content.search' || actId === 'content.filter') {
+                    const searchInp = document.getElementById('searchInput');
+                    if (searchInp && target.query) {
+                        searchInp.value = target.query;
+                        loadRecords();
+                    }
+                } else if ((actId === 'item.next' || actId === 'item.prev') && activePrimaryView === 'books' && activeBookTree) {
+                    const page = (activeBookTree.flat_pages || []).find(p => p.entry_id === activeBookEntryId);
+                    const targetId = page ? (actId === 'item.next' ? page.next_entry_id : page.prev_entry_id) : null;
+                    if (targetId) {
+                        navigateBookEntry(targetId);
+                    }
+                } else if (IR_ACTION_NAMES[actId]) {
+                    handleExactVoiceNavigation(IR_ACTION_NAMES[actId]);
+                }
+                setMediaVoiceStatus(`בוצע באישור: ${pending.label}`);
+                const speakCb = document.getElementById('dcmIrSpeakFeedback');
+                if (speakCb && speakCb.checked) {
+                    playDcmIrSpeech(`בוצע: ${pending.label}`);
+                }
+            } catch {
+                clearDcmIrProposal('שגיאה באישור הפעולה מול השרת.');
+            } finally {
+                if (approveBtn) approveBtn.disabled = false;
+            }
+        }
+
+        function setMobileTab(tabName) {
+            const valid = ['browse', 'books', 'capture', 'approvals'];
+            const next = valid.includes(tabName) ? tabName : 'browse';
+            document.body.dataset.mobileTab = next;
+            document.getElementById('mNavBrowse')?.classList.toggle('active', next === 'browse');
+            document.getElementById('mNavBooks')?.classList.toggle('active', next === 'books');
+            document.getElementById('mNavCapture')?.classList.toggle('active', next === 'capture');
+            if (next === 'browse' && activePrimaryView !== 'gallery') {
+                switchPrimaryView('gallery');
+            } else if (next === 'books' && activePrimaryView !== 'books') {
+                switchPrimaryView('books');
+            } else if (next === 'approvals' && activePrimaryView !== 'approvals') {
+                switchPrimaryView('approvals');
+            }
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        let _dcmExSelectedFile = null;
+        let _dcmExPollTimer = null;
+
+        function openDcmExerciseIntakeDialog() {
+            const dlg = document.getElementById('dcmExerciseIntakeDialog');
+            if (dlg && !dlg.open) dlg.showModal();
+        }
+
+        function closeDcmExerciseIntakeDialog() {
+            if (_dcmExPollTimer) { clearTimeout(_dcmExPollTimer); _dcmExPollTimer = null; }
+            const dlg = document.getElementById('dcmExerciseIntakeDialog');
+            if (dlg && dlg.open) dlg.close();
+        }
+
+        function setDcmExFile(file) {
+            if (!file) return;
+            _dcmExSelectedFile = file;
+            const lbl = document.getElementById('dcmExDropLabel');
+            const prev = document.getElementById('dcmExPreview');
+            if (lbl) lbl.textContent = `נבחר: ${file.name} (${Math.round(file.size / 1024)} KB)`;
+            if (prev) {
+                prev.src = URL.createObjectURL(file);
+                prev.style.display = 'block';
+            }
+        }
+
+        async function publishDcmExDraftNow(draftId, btnEl) {
+            if (!draftId) return;
+            if (btnEl) { btnEl.disabled = true; btnEl.textContent = 'מפרסם...'; }
+            try {
+                const rev = await fetch(`/api/v1/intake/infographic-to-exercise-player/${encodeURIComponent(draftId)}/review`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ reviewer: 'dcm_user', approved: true, approved_proposed_ids: [], anatomy_approved: true, notes: 'Approved from DCM UI' }),
+                });
+                if (!rev.ok) throw new Error(await rev.text());
+                const pub = await fetch(`/api/v1/intake/infographic-to-exercise-player/${encodeURIComponent(draftId)}/publish?sync_to_wiki=true`, { method: 'POST' });
+                if (!pub.ok) throw new Error(await pub.text());
+                if (btnEl) { btnEl.textContent = '✅ פורסם וסונכרן ל-LLM-Wiki'; btnEl.style.background = '#10b981'; }
+            } catch (err) {
+                if (btnEl) { btnEl.disabled = false; btnEl.textContent = 'שגיאה בפרסום — נסה דרך הנגן'; }
+            }
+        }
+
+        function wireDcmExerciseIntakeModal() {
+            const dz = document.getElementById('dcmExDropzone');
+            const fi = document.getElementById('dcmExFileInput');
+            const form = document.getElementById('dcmExIntakeForm');
+            if (!dz || !fi || !form) return;
+            dz.addEventListener('click', () => fi.click());
+            fi.addEventListener('change', () => setDcmExFile(fi.files && fi.files[0]));
+            dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.style.background = 'rgba(249,115,22,0.22)'; });
+            dz.addEventListener('dragleave', () => { dz.style.background = 'rgba(249,115,22,0.08)'; });
+            dz.addEventListener('drop', (e) => {
+                e.preventDefault();
+                dz.style.background = 'rgba(249,115,22,0.08)';
+                if (e.dataTransfer?.files?.[0]) setDcmExFile(e.dataTransfer.files[0]);
+            });
+            form.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                if (!_dcmExSelectedFile) {
+                    alert('יש לבחור תמונת אינפוגרפיקה תחילה.');
+                    return;
+                }
+                const submitBtn = document.getElementById('dcmExSubmitBtn');
+                const progWrap = document.getElementById('dcmExProgressWrap');
+                const progText = document.getElementById('dcmExProgressText');
+                const progBar = document.getElementById('dcmExProgressBar');
+                const resBox = document.getElementById('dcmExResultBox');
+                submitBtn.disabled = true;
+                progWrap.style.display = 'block';
+                resBox.style.display = 'none';
+                progText.textContent = 'מעלה תמונה ומתחיל עיבוד אוטונומי...';
+                progBar.style.width = '10%';
+
+                const fd = new FormData();
+                fd.append('file', _dcmExSelectedFile);
+                const titleVal = (document.getElementById('dcmExTitleInput')?.value || '').trim();
+                if (titleVal) fd.append('title', titleVal);
+                fd.append('generate_gifs', document.getElementById('dcmExGenerateGifs')?.checked ? 'true' : 'false');
+                fd.append('sync_draft_to_wiki', document.getElementById('dcmExSyncWiki')?.checked ? 'true' : 'false');
+
+                try {
+                    const startRes = await fetch('/api/v1/intake/infographic-to-exercise-player/autonomous', { method: 'POST', body: fd });
+                    if (!startRes.ok) {
+                        const errTxt = await startRes.text();
+                        throw new Error(errTxt || `HTTP ${startRes.status}`);
+                    }
+                    const started = await startRes.json();
+                    const poll = async () => {
+                        const stRes = await fetch(`/api/v1/intake/infographic-to-exercise-player/jobs/${encodeURIComponent(started.job_id)}`);
+                        const job = await stRes.json();
+                        progText.textContent = job.message || job.stage || 'מעבד...';
+                        progBar.style.width = `${Math.max(5, Math.min(100, job.progress_pct || 0))}%`;
+                        if (job.status === 'completed' && job.result) {
+                            const r = job.result;
+                            submitBtn.disabled = false;
+                            resBox.style.display = 'block';
+                            resBox.innerHTML = '';
+                            const summary = document.createElement('div');
+                            summary.textContent = `✅ השגרה "${r.title}" מוכנה! (${r.total_steps} תרגילים, ${r.generated_gifs} אנימציות GIF · סטטוס: טיוטה לסקירה)`;
+                            resBox.appendChild(summary);
+                            const actions = document.createElement('div');
+                            actions.style.cssText = 'display:flex; flex-wrap:wrap; gap:8px; margin-top:10px;';
+                            const playLink = document.createElement('a');
+                            playLink.href = r.player_url;
+                            playLink.target = '_blank';
+                            playLink.rel = 'noopener';
+                            playLink.textContent = '▶ פתח בנגן Self Manage';
+                            playLink.style.cssText = 'background:#0284c7; color:#fff; padding:7px 12px; border-radius:8px; text-decoration:none; font-weight:700;';
+                            actions.appendChild(playLink);
+                            if ((r.proposed_count || 0) === 0) {
+                                const pubBtn = document.createElement('button');
+                                pubBtn.type = 'button';
+                                pubBtn.textContent = '✅ אשר ופרסם שגרה עכשיו';
+                                pubBtn.style.cssText = 'background:#16a34a; color:#fff; border:none; padding:7px 12px; border-radius:8px; cursor:pointer; font-weight:700;';
+                                pubBtn.onclick = () => publishDcmExDraftNow(r.draft_id, pubBtn);
+                                actions.appendChild(pubBtn);
+                            }
+                            resBox.appendChild(actions);
+                            if (typeof loadRecords === 'function') loadRecords();
+                        } else if (job.status === 'failed') {
+                            submitBtn.disabled = false;
+                            progText.textContent = `❌ ${job.error || job.message || 'העיבוד נכשל'}`;
+                        } else {
+                            _dcmExPollTimer = setTimeout(poll, 1800);
+                        }
+                    };
+                    poll();
+                } catch (err) {
+                    submitBtn.disabled = false;
+                    progText.textContent = `❌ שגיאה: ${err.message || err}`;
+                }
+            });
+        }
+
+        async function bootstrapDcmApp() {
+            wireDcmExerciseIntakeModal();
+            const ok = await initDcmAuth();
+            if (!ok) return;
+            await loadDomainConfig();
+            await checkUrlDeepLinkForBooks();
+        }
+
         if (document.readyState === 'loading') {
             document.addEventListener('DOMContentLoaded', () => {
-                loadDomainConfig();
-                checkUrlDeepLinkForBooks();
+                bootstrapDcmApp();
             });
         } else {
-            loadDomainConfig();
-            checkUrlDeepLinkForBooks();
+            bootstrapDcmApp();
         }
     </script>
+
+    <nav id="mobileBottomNav" aria-label="ניווט מובייל">
+        <button type="button" id="mNavBrowse" class="mobile-nav-btn active" onclick="setMobileTab('browse')">
+            <span class="m-ico" aria-hidden="true">📚</span>
+            <span>תוכן</span>
+        </button>
+        <button type="button" id="mNavBooks" class="mobile-nav-btn" onclick="setMobileTab('books')">
+            <span class="m-ico" aria-hidden="true">📖</span>
+            <span>ספרים</span>
+        </button>
+        <button type="button" id="mNavCapture" class="mobile-nav-btn capture-accent" onclick="setMobileTab('capture')">
+            <span class="m-ico" aria-hidden="true">➕</span>
+            <span>הזנה</span>
+        </button>
+        <button type="button" id="mNavVoice" class="mobile-nav-btn" onclick="runProtectedIRCommand()">
+            <span class="m-ico" aria-hidden="true">🤖</span>
+            <span>קול / IR</span>
+        </button>
+    </nav>
+    <script src="/api/v1/vision/embed.js?v=3" data-vision-page data-page="/api/v1/vision/page" data-control="/api/v1/vision/control"></script>
 </body>
 </html>

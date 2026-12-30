@@ -126,7 +126,21 @@ async def upload_file_capture(
         file_url = f"/data/uploads/{unique_filename}"
         saved_urls.append(file_url)
         file_names.append(item.filename)
-        if _is_text_filename(item.filename):
+
+        if item.filename.lower().endswith(".pdf"):
+            from app.services.pdf_service import extract_pdf_all_page_images, extract_pdf_text
+
+            pdf_txt = extract_pdf_text(file_path)
+            if pdf_txt:
+                extracted_texts.append(pdf_txt)
+
+            page_paths = extract_pdf_all_page_images(file_path)
+            for p in page_paths:
+                p_url = f"/data/uploads/{p.name}"
+                image_saved_urls.append(p_url)
+                if p_url not in saved_urls:
+                    saved_urls.append(p_url)
+        elif _is_text_filename(item.filename):
             decoded_txt = _decode_text_bytes(content_bytes)
             if decoded_txt:
                 extracted_texts.append(decoded_txt)
@@ -160,12 +174,16 @@ async def upload_file_capture(
         if ext_txt not in record_text:
             record_text = f"{record_text}\n\n{ext_txt}".strip() if record_text else ext_txt
     
+    effective_source_type = source_type
+    if (source_type == "video" or not source_type) and not any(v in (source_url or "") for v in ("youtube.com", "youtu.be", "vimeo.com", ".mp4", ".webm")):
+        effective_source_type = "infographic"
+
     record = capture_engine.capture_text_or_url(
         title=record_title,
         content_text=record_text,
         source_url=web_url,
         original_media_url=image_saved_urls[0] if image_saved_urls else None,
-        source_type=source_type,
+        source_type=effective_source_type,
         workspace_id=workspace_id,
         owner_id=owner_id,
         primary_domain=primary_domain,

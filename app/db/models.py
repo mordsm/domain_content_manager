@@ -211,3 +211,17 @@ class UserReadingState(SQLModel, table=True):
     view_mode: str = "embedded"  # standalone | embedded
     updated_at: str = Field(default_factory=now_iso)
 
+
+class AuthSession(SQLModel, table=True):
+    """
+    Server-side authenticated browser session.
+    Stores only the SHA-256 digest of the session cookie token.
+    """
+    token_hash: str = Field(primary_key=True)
+    session_id: str = Field(index=True)
+    user_id: str = Field(index=True)
+    expires_at: float
+    revoked: bool = False
+    created_at: str = Field(default_factory=now_iso)
+
+
